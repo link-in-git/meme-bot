@@ -27,7 +27,7 @@ GEMINI_MODELS = [
 GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
 IMAGE_ENGINE = os.getenv("IMAGE_ENGINE", "gemini")
 
-INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "10800"))  # 10800 c = 3 часа
+INTERVAL_SECONDS = int(os.getenv("INTERVAL_SECONDS", "14400"))  # 4 часа
 USED_MEMES_FILE = "used_memes.json"
 MAX_USED_MEMES = 3000
 # =====================================================================================
