@@ -1,7 +1,7 @@
    name: meme-bot
    on:
      schedule:
-       - cron: "0 */3 * * *"   # каждые 3 часа = 10800 секунд
+       - cron: "0 */4 * * *"   # каждые 4 часа
      workflow_dispatch:         # кнопка ручного запуска
    permissions:
      contents: write
