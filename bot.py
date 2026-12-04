@@ -33,7 +33,8 @@ IMAGE_ENGINE = os.getenv("IMAGE_ENGINE", "gemini")
 USED_TOPICS_FILE = os.getenv("USED_TOPICS_FILE", "used_topics.json")
 MAX_USED_TOPICS = 1000
 
-# ================= ИСКРЫ (НЕ рамка) =================
+CAPTION_BASE = "Жиза? Такого здесь много, не потеряй!"
+
 SPARKS = [
     "работа и дедлайны", "учёба и экзамены", "отношения и свидания", "быт и уборка",
     "интернет и соцсети", "сезоны и погода", "утро и кофе", "транспорт и пробки",
@@ -45,7 +46,6 @@ SPARKS = [
     "соседи и ремонт", "ипотека и ЖКХ", "поликлиника и стоматолог", "гороскопы и приметы",
 ]
 
-# ================= ПРОМПТ МЕМОВ =================
 PROMPT = """
 Ты — автор мем-канала «Мем-AI-чики». Коротко, узнаваемо, смешно.
 
@@ -53,20 +53,20 @@ PROMPT = """
 Списки в коде — лишь искры, НЕ ограничение. Выбирай ЛЮБУЮ жизненную ситуацию, в т.ч. редкую.
 Каждый пост — новая ситуация. Не повторяй уже опубликованное.
 
-ШАГ 2: ПОСТ (весь текст до 250 символов).
-1. Сетап (1 строка): узнаваемая жизненная ситуация.
-2. Панч (1 строка, через пустую строку): неожиданный поворот или преувеличение.
-3. Финал (через пустую строку): вопрос ('Жиза?') + мягкий призыв подписаться.
-4. ЗАГОЛОВОК до 30 символов (надпись на картинке).
-5. ПРОМПТ на АНГЛИЙСКОМ: начни с 'Absurd humorous oil painting, visible brushstrokes, palette knife texture,'
+ШАГ 2: МЕМ из двух строк (они лягут НА картинку сверху и снизу):
+1. СЕТАП (одна строка, до 60 символов): узнаваемая ситуация, без punch.
+2. ПАНЧ (одна строка, до 60 символов): неожиданный поворот/преувеличение, добивающий смех.
+   Сетап и панч должны читаться как классический мем (верх/низ).
+3. ПРОМПТ на АНГЛИЙСКОМ для художника: начни с
+   'Absurd humorous oil painting, visible brushstrokes, palette knife texture,'
    затем КРАТКО (до 25 слов) комичную сцену по ситуации. Мазок и фактура масла. Цвета любые.
-   НЕ smooth/flat/vector/airbrush/photo/3d, без текста.
+   АБСОЛЮТНО БЕЗ текста, букв, надписей, этикеток, вывесок и подписей внутри сцены.
 
 Формат строго (без вступлений, без markdown, без звёздочек и решёток):
 ТЕМА: [5-10 слов]
-ЗАГОЛОВОК: [...]
-ТЕКСТ: [сетап + панч + вопрос + призыв]
-ПРОМПТ: [англ. сцена маслом]
+СЕТАП: [одна строка]
+ПАНЧ: [одна строка]
+ПРОМПТ: [англ. сцена маслом, без текста]
 """
 
 STYLE_PREFIX = "Absurd humorous oil painting, visible brushstrokes, palette knife texture, comedic composition. "
@@ -75,25 +75,21 @@ OIL_SUFFIX = (
     "impasto paint ridges catching light, linen canvas showing through, painterly not photographic, "
     "any color palette (free choice of colors), "
     "no smooth surfaces, no flat shading, no vector, no airbrush, no photorealism, no 3d, "
-    "no artifacts, no deformed anatomy, no text, no letters, no watermark"
+    "no artifacts, no deformed anatomy, "
+    "ABSOLUTELY NO TEXT, NO LETTERS, NO WORDS, NO LABELS, NO SIGNS, NO WATERMARK"
 )
 
 
 # =====================================================
-# 0. ОЧИСТКА + ФОРМАТИРОВАНИЕ
+# 0. ОЧИСТКА
 # =====================================================
 def _clean(s):
     s = (s or "").replace("**", "").replace("*", "").replace("#", "").replace("`", "")
     return "\n".join(ln.strip() for ln in s.split("\n")).strip()
 
-def format_post(text):
-    text = re.sub(r"(?<!\n)([\U0001F300-\U0001FAFF\u2600-\u27BF])", r"\n\1", text)
-    lines = [ln.strip() for ln in text.split("\n") if ln.strip()]
-    return "\n\n".join(lines)
-
 
 # =====================================================
-# 1. ИСТОРИЯ + УМЕРЕННЫЙ ДЕДУП
+# 1. ИСТОРИЯ + ДЕДУП
 # =====================================================
 def load_history():
     if os.path.exists(USED_TOPICS_FILE):
@@ -106,7 +102,7 @@ def load_history():
                     if isinstance(d, dict):
                         out.append(d)
                     elif isinstance(d, str):
-                        out.append({"theme": d, "headline": ""})
+                        out.append({"theme": d, "setup": ""})
             return out
         except Exception:
             pass
@@ -128,15 +124,15 @@ def variety_block():
     return (
         f"\n\nСЛУЧАЙНАЯ ИСКРА (НЕ ограничение, можно игнорировать): {spark}.\n"
         "СВОБОДА: придумывай любую жизненную ситуацию, даже вне списков; чем узнаваемее и неожиданнее, тем лучше.\n"
-        "АНТИ-ПОВТОР: ситуация и ЗАГОЛОВОК должны быть другими, чем в недавних ниже.\n"
+        "АНТИ-ПОВТОР: ситуация и СЕТАП должны быть другими, чем в недавних ниже.\n"
         f"НЕ ПОВТОРЯЙ недавние: {'; '.join(recent)}\n"
     )
 
 def _stem_tokens(s):
     return {w[:6] for w in re.findall(r"[а-яё]{4,}", (s or "").lower())}
 
-def too_similar(theme, headline):
-    if headline and headline.lower() in [d.get("headline", "").lower() for d in HISTORY]:
+def too_similar(theme, setup):
+    if setup and setup.lower() in [d.get("setup", "").lower() for d in HISTORY]:
         return True
     nt = _stem_tokens(theme)
     if not nt:
@@ -214,22 +210,22 @@ def generate_post():
     for attempt in range(1, 6):
         try:
             response = ask_llm(PROMPT + variety_block())
-            theme = _extract(response, "ТЕМА:", ["ЗАГОЛОВОК:", "ТЕКСТ:", "ПРОМПТ:"])
-            headline = _extract(response, "ЗАГОЛОВОК:", ["ТЕКСТ:", "ПРОМПТ:"])
-            text = _extract(response, "ТЕКСТ:", ["ПРОМПТ:"])
+            theme = _extract(response, "ТЕМА:", ["СЕТАП:", "ПАНЧ:", "ПРОМПТ:"])
+            setup = _extract(response, "СЕТАП:", ["ПАНЧ:", "ПРОМПТ:"])
+            punch = _extract(response, "ПАНЧ:", ["ПРОМПТ:"])
             img_prompt = _extract(response, "ПРОМПТ:", [])
-            if not theme or not text or not img_prompt:
+            if not theme or not setup or not punch or not img_prompt:
                 print(f"    ⚠️ Попытка {attempt}: неполный ответ...")
                 continue
             norm = " ".join(theme.lower().split()).strip().rstrip(".,!?;:")
-            if norm in USED_SET or too_similar(theme, headline):
+            if norm in USED_SET or too_similar(theme, setup):
                 print(f"    ⚠️ Попытка {attempt}: повтор, повторяю...")
                 continue
-            HISTORY.append({"theme": norm, "headline": headline})
+            HISTORY.append({"theme": norm, "setup": setup})
             USED_SET.add(norm)
             save_history(HISTORY)
-            print(f"✅ Мем готов! Тема: «{theme}»")
-            return headline, text, img_prompt
+            print(f"✅ Мем готов! Сетап: «{setup}» / Панч: «{punch}»")
+            return setup, punch, img_prompt
         except Exception as e:
             print(f"❌ Ошибка ИИ (попытка {attempt}): {e}")
             time.sleep(3 * attempt)
@@ -318,42 +314,69 @@ def make_image(prompt):
 
 
 # =====================================================
-# 5. ЗАГОЛОВОК НА КАРТИНКУ
+# 5. МЕМ-ТЕКСТ НА КАРТИНКЕ (верх = сетап, низ = панч)
 # =====================================================
-def add_text_to_image(image_path, headline):
-    if not headline or not os.path.exists(image_path):
+def _load_font(size):
+    for path in ["C:\\Windows\\Fonts\\arialbd.ttf", "C:\\Windows\\Fonts\\arial.ttf",
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                 "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]:
+        try:
+            return ImageFont.truetype(path, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+def draw_meme_text(image_path, setup, punch):
+    if not setup or not punch or not os.path.exists(image_path):
         return image_path
     try:
-        img = Image.open(image_path).convert("RGBA")
+        img = Image.open(image_path).convert("RGB")
         w, h = img.size
-        font = None
-        for path in ["C:\\Windows\\Fonts\\arialbd.ttf", "C:\\Windows\\Fonts\\arial.ttf",
-                     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]:
-            try:
-                font = ImageFont.truetype(path, 48)
+        draw = ImageDraw.Draw(img)
+
+        def wrap_lines(text, chars):
+            return textwrap.wrap(text.upper(), width=chars) or [text.upper()]
+
+        # подбираем кегль, чтобы верх+низ влезли
+        chosen = None
+        for size in [int(w * 0.085), int(w * 0.075), int(w * 0.065), int(w * 0.055), 26]:
+            chars = max(12, int(w / (size * 0.72)))
+            top = wrap_lines(setup, chars)
+            bot = wrap_lines(punch, chars)
+            line_h = int(size * 1.18)
+            if len(top) * line_h <= h * 0.30 and len(bot) * line_h <= h * 0.34:
+                chosen = (size, top, bot, line_h)
                 break
-            except Exception:
-                continue
-        if font is None:
-            font = ImageFont.load_default()
-        lines = textwrap.wrap(headline, width=22) or [headline]
-        lh, pad = 58, 28
-        box = len(lines) * lh + pad * 2
-        overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        ImageDraw.Draw(overlay).rectangle([(0, h - box), (w, h)], fill=(0, 0, 0, 170))
-        img = Image.alpha_composite(img, overlay)
-        d = ImageDraw.Draw(img)
-        y = h - box + pad
-        for ln in lines:
-            bb = d.textbbox((0, 0), ln, font=font)
-            d.text(((w - (bb[2] - bb[0])) / 2, y), ln, font=font, fill="white")
-            y += lh
-        img.convert("RGB").save(image_path, format="JPEG", quality=95)
-        print(f"✅ Заголовок '{headline}' наложен")
+        if not chosen:
+            size = 26
+            chars = max(12, int(w / (size * 0.72)))
+            top = wrap_lines(setup, chars)[:4]
+            bot = wrap_lines(punch, chars)[:4]
+            line_h = int(size * 1.18)
+            chosen = (size, top, bot, line_h)
+        size, top, bot, line_h = chosen
+        font = _load_font(size)
+        stroke = max(2, size // 10)
+
+        y = int(h * 0.03)
+        for ln in top:
+            bb = draw.textbbox((0, 0), ln, font=font)
+            draw.text(((w - (bb[2] - bb[0])) / 2, y), ln, font=font,
+                      fill="white", stroke_width=stroke, stroke_fill="black")
+            y += line_h
+
+        y = h - int(h * 0.03) - len(bot) * line_h
+        for ln in bot:
+            bb = draw.textbbox((0, 0), ln, font=font)
+            draw.text(((w - (bb[2] - bb[0])) / 2, y), ln, font=font,
+                      fill="white", stroke_width=stroke, stroke_fill="black")
+            y += line_h
+
+        img.save(image_path, format="JPEG", quality=95)
+        print("✅ Мем-текст наложен (верх/низ)")
         return image_path
     except Exception as e:
-        print(f"⚠️ Наложение текста: {e}")
+        print(f"⚠️ Наложение мем-текста: {e}")
         return image_path
 
 
@@ -451,24 +474,14 @@ def post_to_telegram(text, image_path=None):
     if not image_path or not os.path.exists(image_path):
         print("🚫 Нет фото — Telegram НЕ публикуем")
         return
-    link = f"\n\n🔵 Посты каждый день и в ВК:\n{VK_GROUP_URL}" if VK_GROUP_URL else ""
-    full = text + link
-    if len(full) <= 1024:
-        caption, extra = full, None
-    else:
-        caption, extra = text.split("\n")[0][:200], full
+    if VK_GROUP_URL:
+        text = f"{text}\n\n🔵 Посты каждый день и в ВК:\n{VK_GROUP_URL}"
     with open(image_path, "rb") as ph:
         r = _tg_request("sendPhoto",
-                        data={"chat_id": TG_CHANNEL, "caption": caption},
+                        data={"chat_id": TG_CHANNEL, "caption": text[:1024]},
                         files={"photo": ("image.jpg", ph, "image/jpeg")})
     if r is not None and r.status_code == 200:
-        print("✅ Telegram: фото")
-        if extra:
-            r2 = _tg_request("sendMessage", data={"chat_id": TG_CHANNEL, "text": extra})
-            if r2 is not None and r2.status_code == 200:
-                print("✅ Telegram: полный текст")
-            else:
-                print(f"❌ ТГ текст: {r2.text[:200] if r2 is not None else 'нет ответа'}")
+        print("✅ Telegram: фото+подпись")
     else:
         print(f"❌ ТГ: {r.text[:200] if r is not None else 'нет ответа'}")
 
@@ -478,19 +491,17 @@ def post_to_telegram(text, image_path=None):
 # =====================================================
 def run_once():
     try:
-        headline, text, img_prompt = generate_post()
-        text = format_post(_clean(text))
-        if not text or not img_prompt:
-            print("⚠️ Нет текста/промпта — пропускаю прогон")
+        setup, punch, img_prompt = generate_post()
+        if not setup or not punch or not img_prompt:
+            print("⚠️ Нет мема — пропускаю прогон")
             return
         image_path = make_image(img_prompt)
         if not image_path:
             print("🚫 Фото не получено — пост НЕ публикуется")
             return
-        if headline:
-            image_path = add_text_to_image(image_path, headline)
-        post_to_vk(text, image_path)
-        post_to_telegram(text, image_path)
+        image_path = draw_meme_text(image_path, setup, punch)
+        post_to_vk(CAPTION_BASE, image_path)
+        post_to_telegram(CAPTION_BASE, image_path)
         if image_path and os.path.exists(image_path):
             os.remove(image_path)
             print("🗑️ временный файл удалён")
