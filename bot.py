@@ -51,7 +51,9 @@ PROMPT = """
 
 ШАГ 1: НАЙДИ ТЕМУ САМ, ВО ВСЕЙ ШИРОТЕ.
 Списки в коде — лишь искры, НЕ ограничение. Выбирай ЛЮБУЮ жизненную ситуацию, в т.ч. редкую.
-Каждый пост — новая ситуация. Не повторяй уже опубликованное.
+Каждый пост — НОВАЯ ситуация и НОВАЯ шутка.
+АНТИ-ПОВТОР: не повторяй ни ситуацию, ни панч, ни их перефразы из недавних постов ниже.
+Похожая шутка с другими словами = повтор, её нельзя.
 
 ШАГ 2: МЕМ из двух строк (они лягут НА картинку сверху и снизу):
 1. СЕТАП (одна строка, до 60 символов): узнаваемая ситуация, без punch.
@@ -79,6 +81,18 @@ OIL_SUFFIX = (
     "ABSOLUTELY NO TEXT, NO LETTERS, NO WORDS, NO LABELS, NO SIGNS, NO WATERMARK"
 )
 
+# служебные слова не участвуют в сравнении шуток
+STOP = {
+    "когда", "потому", "который", "которая", "которые", "которого", "которой", "которым",
+    "которых", "котором", "если", "только", "очень", "просто", "будто", "этого", "этой",
+    "этих", "этим", "этому", "тому", "чем", "чему", "чего", "тогда", "теперь", "здесь",
+    "там", "тут", "вот", "даже", "лишь", "почти", "совсем", "вообще", "конечно", "например",
+    "кстати", "такой", "такая", "такое", "такие", "один", "одна", "одно", "все", "всех",
+    "всем", "нами", "вами", "ними", "нему", "ней", "ним", "меня", "тебя", "себя", "него",
+    "неё", "них", "нам", "вам", "мне", "тебе", "себе", "тобой", "собой", "уже", "ещё",
+    "никогда", "всегда", "каждый", "свой", "своя", "свои", "своё", "своих", "своим",
+}
+
 
 # =====================================================
 # 0. ОЧИСТКА
@@ -89,8 +103,14 @@ def _clean(s):
 
 
 # =====================================================
-# 1. ИСТОРИЯ + ДЕДУП
+# 1. ИСТОРИЯ + ОТПЕЧАТКИ ШУТОК + ДЕДУП
 # =====================================================
+def _stem_tokens(s):
+    return {w[:6] for w in re.findall(r"[а-яё]{4,}", (s or "").lower()) if w not in STOP}
+
+def _fp_of(theme, setup, punch):
+    return sorted(_stem_tokens(f"{theme} {setup} {punch}"))
+
 def load_history():
     if os.path.exists(USED_TOPICS_FILE):
         try:
@@ -100,9 +120,16 @@ def load_history():
             if isinstance(data, list):
                 for d in data:
                     if isinstance(d, dict):
+                        if not d.get("fp"):
+                            d["fp"] = _fp_of(d.get("theme", ""), d.get("setup", ""), d.get("punch", ""))
+                        if not d.get("pfp"):
+                            d["pfp"] = sorted(_stem_tokens(d.get("punch", "") or d.get("setup", "")))
+                        if not d.get("sfp"):
+                            d["sfp"] = sorted(_stem_tokens(d.get("setup", "")))
                         out.append(d)
                     elif isinstance(d, str):
-                        out.append({"theme": d, "setup": ""})
+                        out.append({"theme": d, "setup": "", "punch": "",
+                                    "fp": _fp_of(d, "", ""), "pfp": [], "sfp": []})
             return out
         except Exception:
             pass
@@ -120,26 +147,37 @@ USED_SET = {d.get("theme", "") for d in HISTORY}
 
 def variety_block():
     spark = random.choice(SPARKS)
-    recent = [d.get("theme", "") for d in HISTORY[-10:]]
+    recent = [f"{d.get('setup','')} → {d.get('punch','')}" for d in HISTORY[-8:]]
     return (
         f"\n\nСЛУЧАЙНАЯ ИСКРА (НЕ ограничение, можно игнорировать): {spark}.\n"
         "СВОБОДА: придумывай любую жизненную ситуацию, даже вне списков; чем узнаваемее и неожиданнее, тем лучше.\n"
-        "АНТИ-ПОВТОР: ситуация и СЕТАП должны быть другими, чем в недавних ниже.\n"
-        f"НЕ ПОВТОРЯЙ недавние: {'; '.join(recent)}\n"
+        "АНТИ-ПОВТОР: ситуация, СЕТАП и ПАНЧ должны быть другими, чем в недавних ниже; перефраз той же шутки = повтор.\n"
+        f"НЕ ПОВТОРЯЙ недавние шутки: {'; '.join(recent)}\n"
     )
 
-def _stem_tokens(s):
-    return {w[:6] for w in re.findall(r"[а-яё]{4,}", (s or "").lower())}
+def _contain(a, b):
+    return len(a & b) / min(len(a), len(b)) if a and b else 0.0
 
-def too_similar(theme, setup):
-    if setup and setup.lower() in [d.get("setup", "").lower() for d in HISTORY]:
-        return True
-    nt = _stem_tokens(theme)
-    if not nt:
-        return False
-    for d in HISTORY[-40:]:
-        ot = _stem_tokens(d.get("theme", ""))
-        if ot and len(nt & ot) / len(nt | ot) >= 0.45:
+def too_similar(theme, setup, punch):
+    sl = setup.lower()
+    pl = punch.lower()
+    for d in HISTORY:
+        if sl and sl == d.get("setup", "").lower():
+            return True
+        if pl and pl == d.get("punch", "").lower():
+            return True
+    nt = _stem_tokens(f"{theme} {setup} {punch}")
+    ns = _stem_tokens(setup)
+    np = _stem_tokens(punch)
+    for d in HISTORY:
+        fp = set(d.get("fp") or [])
+        if _contain(nt, fp) >= 0.55:
+            return True
+        pfp = set(d.get("pfp") or [])
+        if _contain(np, pfp) >= 0.60:
+            return True
+        sfp = set(d.get("sfp") or [])
+        if _contain(ns, sfp) >= 0.70:
             return True
     return False
 
@@ -218,10 +256,15 @@ def generate_post():
                 print(f"    ⚠️ Попытка {attempt}: неполный ответ...")
                 continue
             norm = " ".join(theme.lower().split()).strip().rstrip(".,!?;:")
-            if norm in USED_SET or too_similar(theme, setup):
-                print(f"    ⚠️ Попытка {attempt}: повтор, повторяю...")
+            if norm in USED_SET or too_similar(theme, setup, punch):
+                print(f"    ⚠️ Попытка {attempt}: похожая шутка, повторяю...")
                 continue
-            HISTORY.append({"theme": norm, "setup": setup})
+            HISTORY.append({
+                "theme": norm, "setup": setup, "punch": punch,
+                "fp": _fp_of(theme, setup, punch),
+                "pfp": sorted(_stem_tokens(punch)),
+                "sfp": sorted(_stem_tokens(setup)),
+            })
             USED_SET.add(norm)
             save_history(HISTORY)
             print(f"✅ Мем готов! Сетап: «{setup}» / Панч: «{punch}»")
@@ -337,7 +380,6 @@ def draw_meme_text(image_path, setup, punch):
         def wrap_lines(text, chars):
             return textwrap.wrap(text.upper(), width=chars) or [text.upper()]
 
-        # подбираем кегль, чтобы верх+низ влезли
         chosen = None
         for size in [int(w * 0.085), int(w * 0.075), int(w * 0.065), int(w * 0.055), 26]:
             chars = max(12, int(w / (size * 0.72)))
