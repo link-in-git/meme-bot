@@ -81,7 +81,6 @@ OIL_SUFFIX = (
     "ABSOLUTELY NO TEXT, NO LETTERS, NO WORDS, NO LABELS, NO SIGNS, NO WATERMARK"
 )
 
-# служебные слова не участвуют в сравнении шуток
 STOP = {
     "когда", "потому", "который", "которая", "которые", "которого", "которой", "которым",
     "которых", "котором", "если", "только", "очень", "просто", "будто", "этого", "этой",
@@ -170,14 +169,11 @@ def too_similar(theme, setup, punch):
     ns = _stem_tokens(setup)
     np = _stem_tokens(punch)
     for d in HISTORY:
-        fp = set(d.get("fp") or [])
-        if _contain(nt, fp) >= 0.55:
+        if _contain(nt, set(d.get("fp") or [])) >= 0.55:
             return True
-        pfp = set(d.get("pfp") or [])
-        if _contain(np, pfp) >= 0.60:
+        if _contain(np, set(d.get("pfp") or [])) >= 0.60:
             return True
-        sfp = set(d.get("sfp") or [])
-        if _contain(ns, sfp) >= 0.70:
+        if _contain(ns, set(d.get("sfp") or [])) >= 0.70:
             return True
     return False
 
@@ -357,7 +353,7 @@ def make_image(prompt):
 
 
 # =====================================================
-# 5. МЕМ-ТЕКСТ НА КАРТИНКЕ (верх = сетап, низ = панч)
+# 5. МЕМ-ТЕКСТ НА КАРТИНКЕ (перенос ПО ПИКСЕЛЯМ, без обрезки)
 # =====================================================
 def _load_font(size):
     for path in ["C:\\Windows\\Fonts\\arialbd.ttf", "C:\\Windows\\Fonts\\arial.ttf",
@@ -376,46 +372,69 @@ def draw_meme_text(image_path, setup, punch):
         img = Image.open(image_path).convert("RGB")
         w, h = img.size
         draw = ImageDraw.Draw(img)
+        margin = int(w * 0.05)
+        max_w = w - 2 * margin
 
-        def wrap_lines(text, chars):
-            return textwrap.wrap(text.upper(), width=chars) or [text.upper()]
+        def wrap_px(text, font, stroke):
+            lines, cur = [], ""
+            for word in text.upper().split():
+                trial = (cur + " " + word).strip()
+                if draw.textlength(trial, font=font) + stroke * 2 <= max_w:
+                    cur = trial
+                    continue
+                if cur:
+                    lines.append(cur)
+                    cur = ""
+                if draw.textlength(word, font=font) + stroke * 2 <= max_w:
+                    cur = word
+                else:  # очень длинное слово — режем по символам
+                    piece = ""
+                    for ch in word:
+                        if draw.textlength(piece + ch, font=font) + stroke * 2 <= max_w:
+                            piece += ch
+                        else:
+                            lines.append(piece)
+                            piece = ch
+                    cur = piece
+            if cur:
+                lines.append(cur)
+            return lines
 
         chosen = None
-        for size in [int(w * 0.085), int(w * 0.075), int(w * 0.065), int(w * 0.055), 26]:
-            chars = max(12, int(w / (size * 0.72)))
-            top = wrap_lines(setup, chars)
-            bot = wrap_lines(punch, chars)
-            line_h = int(size * 1.18)
+        for size in [int(w * 0.09), int(w * 0.08), int(w * 0.07), int(w * 0.06), int(w * 0.05), 24, 20]:
+            font = _load_font(size)
+            stroke = max(2, size // 10)
+            top = wrap_px(setup, font, stroke)
+            bot = wrap_px(punch, font, stroke)
+            line_h = int(size * 1.15)
             if len(top) * line_h <= h * 0.30 and len(bot) * line_h <= h * 0.34:
-                chosen = (size, top, bot, line_h)
+                chosen = (font, stroke, top, bot, line_h)
                 break
         if not chosen:
-            size = 26
-            chars = max(12, int(w / (size * 0.72)))
-            top = wrap_lines(setup, chars)[:4]
-            bot = wrap_lines(punch, chars)[:4]
-            line_h = int(size * 1.18)
-            chosen = (size, top, bot, line_h)
-        size, top, bot, line_h = chosen
-        font = _load_font(size)
-        stroke = max(2, size // 10)
+            size = 20
+            font = _load_font(size)
+            stroke = 2
+            top = wrap_px(setup, font, stroke)[:5]
+            bot = wrap_px(punch, font, stroke)[:5]
+            chosen = (font, stroke, top, bot, int(size * 1.15))
+        font, stroke, top, bot, line_h = chosen
 
         y = int(h * 0.03)
         for ln in top:
-            bb = draw.textbbox((0, 0), ln, font=font)
-            draw.text(((w - (bb[2] - bb[0])) / 2, y), ln, font=font,
+            tw = draw.textlength(ln, font=font)
+            draw.text(((w - tw) / 2, y), ln, font=font,
                       fill="white", stroke_width=stroke, stroke_fill="black")
             y += line_h
 
         y = h - int(h * 0.03) - len(bot) * line_h
         for ln in bot:
-            bb = draw.textbbox((0, 0), ln, font=font)
-            draw.text(((w - (bb[2] - bb[0])) / 2, y), ln, font=font,
+            tw = draw.textlength(ln, font=font)
+            draw.text(((w - tw) / 2, y), ln, font=font,
                       fill="white", stroke_width=stroke, stroke_fill="black")
             y += line_h
 
         img.save(image_path, format="JPEG", quality=95)
-        print("✅ Мем-текст наложен (верх/низ)")
+        print("✅ Мем-текст наложен (верх/низ, без обрезки)")
         return image_path
     except Exception as e:
         print(f"⚠️ Наложение мем-текста: {e}")
