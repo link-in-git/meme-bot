@@ -59,6 +59,7 @@ PROMPT = """
 1. СЕТАП (одна строка, до 60 символов): узнаваемая ситуация, без punch.
 2. ПАНЧ (одна строка, до 60 символов): неожиданный поворот/преувеличение, добивающий смех.
    Сетап и панч должны читаться как классический мем (верх/низ).
+   Избегай очень длинных слов и дефисных монстров — пиши короткими словами.
 3. ПРОМПТ на АНГЛИЙСКОМ для художника: начни с
    'Absurd humorous oil painting, visible brushstrokes, palette knife texture,'
    затем КРАТКО (до 25 слов) комичную сцену по ситуации. Мазок и фактура масла. Цвета любые.
@@ -353,7 +354,7 @@ def make_image(prompt):
 
 
 # =====================================================
-# 5. МЕМ-ТЕКСТ НА КАРТИНКЕ (перенос ПО ПИКСЕЛЯМ, без обрезки)
+# 5. МЕМ-ТЕКСТ (слова целиком, перенос по словам/дефису)
 # =====================================================
 def _load_font(size):
     for path in ["C:\\Windows\\Fonts\\arialbd.ttf", "C:\\Windows\\Fonts\\arial.ttf",
@@ -375,47 +376,55 @@ def draw_meme_text(image_path, setup, punch):
         margin = int(w * 0.05)
         max_w = w - 2 * margin
 
-        def wrap_px(text, font, stroke):
-            lines, cur = [], ""
+        def tokenize(text):
+            out = []
             for word in text.upper().split():
-                trial = (cur + " " + word).strip()
+                if "-" in word:
+                    parts = [p for p in word.split("-") if p]
+                    for i, p in enumerate(parts):
+                        out.append(p + ("-" if i < len(parts) - 1 else ""))
+                else:
+                    out.append(word)
+            return out
+
+        def wrap(toks, font, stroke):
+            lines, cur = [], ""
+            for t in toks:
+                trial = (cur + t) if cur.endswith("-") else (cur + " " + t).strip()
                 if draw.textlength(trial, font=font) + stroke * 2 <= max_w:
                     cur = trial
-                    continue
-                if cur:
-                    lines.append(cur)
-                    cur = ""
-                if draw.textlength(word, font=font) + stroke * 2 <= max_w:
-                    cur = word
-                else:  # очень длинное слово — режем по символам
-                    piece = ""
-                    for ch in word:
-                        if draw.textlength(piece + ch, font=font) + stroke * 2 <= max_w:
-                            piece += ch
-                        else:
-                            lines.append(piece)
-                            piece = ch
-                    cur = piece
+                else:
+                    if cur:
+                        lines.append(cur)
+                    cur = t
             if cur:
                 lines.append(cur)
             return lines
 
+        top_toks = tokenize(setup)
+        bot_toks = tokenize(punch)
+        all_toks = top_toks + bot_toks
+
         chosen = None
-        for size in [int(w * 0.09), int(w * 0.08), int(w * 0.07), int(w * 0.06), int(w * 0.05), 24, 20]:
+        for size in [int(w * 0.09), int(w * 0.08), int(w * 0.07), int(w * 0.06),
+                     int(w * 0.05), int(w * 0.045), 24, 20, 18, 16]:
             font = _load_font(size)
             stroke = max(2, size // 10)
-            top = wrap_px(setup, font, stroke)
-            bot = wrap_px(punch, font, stroke)
+            longest = max([draw.textlength(t, font=font) for t in all_toks] or [0])
+            if longest + stroke * 2 > max_w:
+                continue  # слово не влезет целиком — берём кегль меньше
+            top = wrap(top_toks, font, stroke)
+            bot = wrap(bot_toks, font, stroke)
             line_h = int(size * 1.15)
             if len(top) * line_h <= h * 0.30 and len(bot) * line_h <= h * 0.34:
                 chosen = (font, stroke, top, bot, line_h)
                 break
         if not chosen:
-            size = 20
+            size = 16
             font = _load_font(size)
             stroke = 2
-            top = wrap_px(setup, font, stroke)[:5]
-            bot = wrap_px(punch, font, stroke)[:5]
+            top = wrap(top_toks, font, stroke)
+            bot = wrap(bot_toks, font, stroke)
             chosen = (font, stroke, top, bot, int(size * 1.15))
         font, stroke, top, bot, line_h = chosen
 
@@ -434,7 +443,7 @@ def draw_meme_text(image_path, setup, punch):
             y += line_h
 
         img.save(image_path, format="JPEG", quality=95)
-        print("✅ Мем-текст наложен (верх/низ, без обрезки)")
+        print("✅ Мем-текст наложен (слова целиком, без обрезки)")
         return image_path
     except Exception as e:
         print(f"⚠️ Наложение мем-текста: {e}")
