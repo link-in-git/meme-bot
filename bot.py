@@ -47,60 +47,63 @@ SPARKS = [
 ]
 
 PROMPT = """
-Ты — стендап-автор мем-канала «Мем-AI-чики». Твоя задача — СМЕШНО, а не просто абсурдно.
+Ты — стендап-автор мем-канала «Мем-AI-чики». СМЕШНО = узнаваемая правда + неожиданный поворот, а не бессмыслица.
 
-ГЛАВНЫЙ ЗАКОН ЮМОРА:
-- СЕТАП = узнаваемая конкретная ситуация из жизни (с деталью: время, место, действие).
-  Читатель должен подумать «это про меня».
-- ПАНЧ = неожиданный, но ЛОГИЧНЫЙ поворот из этой ситуации: преувеличение реальной эмоции,
-  самоирония, обманутое ожидание, предмет/животное с человеческой логикой, контраст ожидание/реальность.
-- ПАНЧ ОБЯЗАН вытекать из СЕТАПА и переворачивать его. Случайный абсурд, не связанный с посылкой, — НЕ смешно.
+ГЛАВНЫЕ ЗАКОНЫ:
+1. СЕТАП — узнаваемая конкретная ситуация из жизни (деталь: время, место, действие). Читатель думает «это про меня».
+2. ПАНЧ — ОСМЫСЛЕННОЕ предложение, которое можно произнести всерьёз: логичный, но неожиданный поворот из сетапа
+   (преувеличение реальной эмоции, самоирония, обманутое ожидание, предмет/животное с человеческим мотивом).
+3. ЗАПРЕЩЕНА бессмыслица и случайный абсурд: фразы вроде «транспорт прибудет вечно», «утка плавает в борще» — НЕ шутка.
+   Панч обязан быть грамматически и логически осмысленным и вытекать из сетапа.
+4. Конкретика: цифры, время, названия («уже сорок минут», «в 9:40», «третий сезон»).
 
-ПРИЁМЫ (используй разные):
-- самоирония и признание собственной слабости;
-- антропоморфизм: кот/холодильник/будильник/принтер ведёт себя как человек с мотивом;
-- escalation: довожу реальную привычку до логического абсурда;
-- обманутое ожидание: обещал себе одно — сделал противоположное;
-- конкретика: цифры, названия, время («в 9:40», «третий сезон», «год абонемента»).
-
-ПРИМЕРЫ ХОРОШИХ (узнаваемо + поворот):
+ПРИМЕРЫ ХОРОШИХ:
+СЕТАП: Стою на остановке в минус двадцать
+ПАНЧ: Приложение пишет «автобус через 2 минуты» уже сорок минут
+---
 СЕТАП: Купил абонемент в зал на год
 ПАНЧ: Теперь я плачу за место, где мне стыдно не появляться
 ---
 СЕТАП: Поставил будильник на 6:00, чтобы начать новую жизнь
 ПАНЧ: Новая жизнь началась в 9:40 с чувства вины
 ---
-СЕТАП: Сказал себе: только один эпизод перед сном
-ПАНЧ: Сезон закончился, а я всё ещё «только один»
----
 СЕТАП: Кот смотрит на меня, когда я ем
 ПАНЧ: В его глазах я не хозяин, а персонал, который задерживает подачу
----
-СЕТАП: Открыл холодильник просто посмотреть
-ПАНЧ: Через пять минут я всё ещё жду, что там появится что-то новое
 
-ПРИМЕР ПЛОХОГО (НЕ делай так):
-СЕТАП: Заказал гигантскую резиновую утку
-ПАНЧ: Теперь она плавает в борще и смотрит с осуждением
-(случайный абсурд: нет узнаваемой посылки, панч не вытекает из ситуации)
+ПРИМЕР ПЛОХОГО (не делай так): «Стою на остановке в минус двадцать / приложение говорит, что транспорт прибудет вечно» — бессмыслица.
 
-ШАГ 1: выбери узнаваемую ситуацию (списки ниже — лишь искры, можно вне их). Каждый пост — новая ситуация и новая шутка.
+ШАГ 1: выбери узнаваемую ситуацию (искры ниже — не ограничение). Каждый пост — новая ситуация и новая шутка.
 АНТИ-ПОВТОР: не повторяй ситуацию/панч/перефразы из недавних ниже.
-
-ШАГ 2: САМОПРОВЕРКА перед выводом:
-- Посылка узнаваема? Читатель скажет «жиза»?
-- Панч вытекает из посылки и переворачивает её? Если панч случайный — ПЕРЕПИШИ панч.
-- Есть конкретная деталь? Если нет — добавь.
-
-ШАГ 3: вывод:
+ШАГ 2: самопроверка: посылка узнаваема? панч осмысленный и вытекает из неё? есть деталь? если нет — перепиши.
+ШАГ 3: вывод строго:
 ТЕМА: [5-10 слов]
-СЕТАП: [одна строка до 60 симв, узнаваемая ситуация]
-ПАНЧ: [одна строка до 60 симв, поворот из ситуации]
-ПРОМПТ: [англ. сцена маслом: комичная иллюстрация САМОЙ СИТУАЦИИ (сетапа), с преувеличением;
-        начни с 'Absurd humorous oil painting, visible brushstrokes, palette knife texture,'; до 25 слов;
-        БЕЗ текста, букв, надписей, этикеток и вывесок внутри сцены]
+СЕТАП: [одна строка до 60 симв]
+ПАНЧ: [одна строка до 60 симв, осмысленная]
+ПРОМПТ: [англ. комичная сцена САМОЙ СИТУАЦИИ маслом: начни с 'Absurd humorous oil painting, visible brushstrokes, palette knife texture,'; до 25 слов; БЕЗ текста/букв/надписей/этикеток]
+"""
 
-Формат строго (без вступлений, без markdown, без звёздочек и решёток).
+PROMPT_SIMPLE = """
+Ты — автор мемов. ОДИН смешной мем из узнаваемой жизненной ситуации.
+СЕТАП: узнаваемая ситуация с деталью (до 60 символов).
+ПАНЧ: осмысленное предложение, неожиданный логичный поворот из сетапа (до 60 символов). Без бессмыслицы и случайного абсурда.
+ПРОМПТ: англ. комичная сцена ситуации маслом, до 25 слов, начни с 'Absurd humorous oil painting, visible brushstrokes, palette knife texture,'; без текста и букв.
+Не повторяй недавние шутки ниже.
+Вывод строго:
+ТЕМА: [5-10 слов]
+СЕТАП: [строка]
+ПАНЧ: [строка]
+ПРОМПТ: [строка]
+"""
+
+REFINE_PROMPT = """
+Ты — редактор мемов. Проверь мем:
+СЕТАП: {setup}
+ПАНЧ: {punch}
+Критерии: панч — осмысленное предложение, которое можно произнести всерьёз; он вытекает из сетапа и переворачивает его;
+есть узнаваемая правда и конкретика. Бессмыслица и случайный абсурд запрещены.
+Если панч слабый или бессмысленный — перепиши его (одна строка до 60 символов), сохранив сетап.
+Если панч хороший — верни его без изменений.
+Верни ТОЛЬКО одну строку панча, без пояснений и кавычек.
 """
 
 STYLE_PREFIX = "Absurd humorous oil painting, visible brushstrokes, palette knife texture, comedic composition. "
@@ -125,17 +128,11 @@ STOP = {
 }
 
 
-# =====================================================
-# 0. ОЧИСТКА
-# =====================================================
 def _clean(s):
     s = (s or "").replace("**", "").replace("*", "").replace("#", "").replace("`", "")
     return "\n".join(ln.strip() for ln in s.split("\n")).strip()
 
 
-# =====================================================
-# 1. ИСТОРИЯ + ОТПЕЧАТКИ ШУТОК + ДЕДУП
-# =====================================================
 def _stem_tokens(s):
     return {w[:6] for w in re.findall(r"[а-яё]{4,}", (s or "").lower()) if w not in STOP}
 
@@ -180,8 +177,7 @@ def variety_block():
     spark = random.choice(SPARKS)
     recent = [f"{d.get('setup','')} → {d.get('punch','')}" for d in HISTORY[-8:]]
     return (
-        f"\n\nСЛУЧАЙНАЯ ИСКРА (НЕ ограничение, можно игнорировать): {spark}.\n"
-        "АНТИ-ПОВТОР: ситуация, СЕТАП и ПАНЧ должны быть другими, чем в недавних ниже; перефраз той же шутки = повтор.\n"
+        f"\n\nСЛУЧАЙНАЯ ИСКРА (НЕ ограничение): {spark}.\n"
         f"НЕ ПОВТОРЯЙ недавние шутки: {'; '.join(recent)}\n"
     )
 
@@ -189,8 +185,7 @@ def _contain(a, b):
     return len(a & b) / min(len(a), len(b)) if a and b else 0.0
 
 def too_similar(theme, setup, punch):
-    sl = setup.lower()
-    pl = punch.lower()
+    sl, pl = setup.lower(), punch.lower()
     for d in HISTORY:
         if sl and sl == d.get("setup", "").lower():
             return True
@@ -209,9 +204,6 @@ def too_similar(theme, setup, punch):
     return False
 
 
-# =====================================================
-# 2. GEMINI (текст)
-# =====================================================
 def _extract(response, marker, next_markers):
     i = response.find(marker)
     if i == -1:
@@ -229,19 +221,19 @@ def _gemini_session():
         sess.proxies = {"http": GEMINI_PROXY, "https": GEMINI_PROXY}
     return sess
 
-def _gemini_call(model, prompt, sess):
+def _gemini_call(model, prompt, sess, temp=0.9):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     return sess.post(url, json={
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.9, "maxOutputTokens": 800},
+        "generationConfig": {"temperature": temp, "maxOutputTokens": 800},
     }, timeout=(15, 240))
 
-def ask_llm(prompt):
+def ask_llm(prompt, temp=0.9):
     sess = _gemini_session()
     for model in GEMINI_MODELS:
         for attempt in range(1, 3):
             try:
-                r = _gemini_call(model, prompt, sess)
+                r = _gemini_call(model, prompt, sess, temp)
             except requests.exceptions.Timeout:
                 print(f"    ⚠️ {model}: таймаут, след. модель...")
                 break
@@ -266,22 +258,33 @@ def ask_llm(prompt):
             break
     raise RuntimeError("Ни одна модель Gemini не ответила")
 
+def refine_punch(setup, punch):
+    try:
+        out = _clean(ask_llm(REFINE_PROMPT.format(setup=setup, punch=punch), temp=0.7))
+        out = out.split("\n")[0].strip().strip('"«»')
+        if out and 3 <= len(out) <= 80:
+            return out
+    except Exception as e:
+        print(f"    ⚠️ Редактор панча не ответил: {e}")
+    return punch
 
-# =====================================================
-# 3. ГЕНЕРАЦИЯ МЕМА
-# =====================================================
+
 def generate_post():
     print(f"\n[{time.strftime('%H:%M:%S')}] Мемы, генерирую (в базе {len(HISTORY)} тем)")
-    for attempt in range(1, 6):
+    for attempt in range(1, 7):
         try:
-            response = ask_llm(PROMPT + variety_block())
+            base = PROMPT if attempt <= 3 else PROMPT_SIMPLE
+            if attempt == 4:
+                print("    ⚠️ Перехожу на короткий промпт...")
+            response = ask_llm(base + variety_block())
             theme = _extract(response, "ТЕМА:", ["СЕТАП:", "ПАНЧ:", "ПРОМПТ:"])
             setup = _extract(response, "СЕТАП:", ["ПАНЧ:", "ПРОМПТ:"])
             punch = _extract(response, "ПАНЧ:", ["ПРОМПТ:"])
             img_prompt = _extract(response, "ПРОМПТ:", [])
             if not theme or not setup or not punch or not img_prompt:
-                print(f"    ⚠️ Попытка {attempt}: неполный ответ...")
+                print(f"    ⚠️ Попытка {attempt}: неполный ответ. Сырой: {response[:300]!r}")
                 continue
+            punch = refine_punch(setup, punch)
             norm = " ".join(theme.lower().split()).strip().rstrip(".,!?;:")
             if norm in USED_SET or too_similar(theme, setup, punch):
                 print(f"    ⚠️ Попытка {attempt}: похожая шутка, повторяю...")
@@ -302,9 +305,6 @@ def generate_post():
     return "", "", ""
 
 
-# =====================================================
-# 4. КАРТИНКИ
-# =====================================================
 def _final_prompt(prompt):
     return f"{STYLE_PREFIX}{prompt}{OIL_SUFFIX}"
 
@@ -375,17 +375,20 @@ def generate_image_cloudflare(prompt):
     return None
 
 def make_image(prompt):
-    if IMAGE_ENGINE == "gemini":
-        img = generate_image_gemini(prompt)
+    for round_num in range(1, 3):
+        if IMAGE_ENGINE == "gemini":
+            img = generate_image_gemini(prompt)
+            if img:
+                return img
+            print("    ⚠️ Gemini не смог, пробую Cloudflare...")
+        img = generate_image_cloudflare(prompt)
         if img:
             return img
-        print("    ⚠️ Gemini не смог, аварийно Cloudflare...")
-    return generate_image_cloudflare(prompt)
+        print(f"    ⚠️ Раунд {round_num}: картинки нет, повторяю...")
+        time.sleep(5)
+    return None
 
 
-# =====================================================
-# 5. МЕМ-ТЕКСТ (слова целиком, перенос по словам/дефису)
-# =====================================================
 def _load_font(size):
     for path in ["C:\\Windows\\Fonts\\arialbd.ttf", "C:\\Windows\\Fonts\\arial.ttf",
                  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -434,7 +437,6 @@ def draw_meme_text(image_path, setup, punch):
         top_toks = tokenize(setup)
         bot_toks = tokenize(punch)
         all_toks = top_toks + bot_toks
-
         chosen = None
         for size in [int(w * 0.09), int(w * 0.08), int(w * 0.07), int(w * 0.06),
                      int(w * 0.05), int(w * 0.045), 24, 20, 18, 16]:
@@ -453,36 +455,27 @@ def draw_meme_text(image_path, setup, punch):
             size = 16
             font = _load_font(size)
             stroke = 2
-            top = wrap(top_toks, font, stroke)
-            bot = wrap(bot_toks, font, stroke)
-            chosen = (font, stroke, top, bot, int(size * 1.15))
+            chosen = (font, stroke, wrap(top_toks, font, stroke), wrap(bot_toks, font, stroke), int(size * 1.15))
         font, stroke, top, bot, line_h = chosen
 
         y = int(h * 0.03)
         for ln in top:
             tw = draw.textlength(ln, font=font)
-            draw.text(((w - tw) / 2, y), ln, font=font,
-                      fill="white", stroke_width=stroke, stroke_fill="black")
+            draw.text(((w - tw) / 2, y), ln, font=font, fill="white", stroke_width=stroke, stroke_fill="black")
             y += line_h
-
         y = h - int(h * 0.03) - len(bot) * line_h
         for ln in bot:
             tw = draw.textlength(ln, font=font)
-            draw.text(((w - tw) / 2, y), ln, font=font,
-                      fill="white", stroke_width=stroke, stroke_fill="black")
+            draw.text(((w - tw) / 2, y), ln, font=font, fill="white", stroke_width=stroke, stroke_fill="black")
             y += line_h
-
         img.save(image_path, format="JPEG", quality=95)
-        print("✅ Мем-текст наложен (слова целиком, без обрезки)")
+        print("✅ Мем-текст наложен")
         return image_path
     except Exception as e:
         print(f"⚠️ Наложение мем-текста: {e}")
         return image_path
 
 
-# =====================================================
-# 6. ВК
-# =====================================================
 def vk_request(method, token, **params):
     params.update({"access_token": token, "v": VK_API_VERSION})
     return requests.post(f"https://api.vk.com/method/{method}", data=params, timeout=60).json()
@@ -494,11 +487,10 @@ def vk_upload_photo(image_path, gid):
             up = vk_request("photos.getWallUploadServer", VK_TOKEN, group_id=gid)
             if "error" in up:
                 raise RuntimeError(f"getWallUploadServer: {up['error']}")
-            upload_url = up["response"]["upload_url"]
             sess = requests.Session()
             sess.proxies = {}
             with open(image_path, "rb") as f:
-                r = sess.post(upload_url,
+                r = sess.post(up["response"]["upload_url"],
                               files={"file1": ("upload.jpg", f, "image/jpeg")}, timeout=120)
             try:
                 ud = r.json()
@@ -530,8 +522,6 @@ def post_to_vk(text, image_path=None):
         print("🚫 Нет фото — ВК НЕ публикуем")
         return
     gid = str(VK_GROUP_ID).lstrip("-")
-    owner_id = -int(gid)
-    print("    [1/2] Загружаю фото...")
     try:
         att = vk_upload_photo(image_path, gid)
         print(f"    ✅ Фото: {att}")
@@ -540,18 +530,14 @@ def post_to_vk(text, image_path=None):
         return
     if TG_CHANNEL_URL:
         text = f"{text}\n\n🔵 Посты каждый день и в Telegram:\n{TG_CHANNEL_URL}"
-    print("    [2/2] Публикую пост...")
-    params = {"owner_id": owner_id, "message": text, "from_group": 1, "attachments": att}
-    post = vk_request("wall.post", VK_GROUP_TOKEN, **params)
+    post = vk_request("wall.post", VK_GROUP_TOKEN,
+                      owner_id=-int(gid), message=text, from_group=1, attachments=att)
     if "error" in post:
         print(f"    ❌ wall.post: {post['error']}")
     else:
         print(f"    ✅ ВК опубликован. ID: {post['response']['post_id']}")
 
 
-# =====================================================
-# 7. TELEGRAM
-# =====================================================
 def _tg_request(method, data=None, files=None):
     for attempt in range(1, 6):
         try:
@@ -586,9 +572,6 @@ def post_to_telegram(text, image_path=None):
         print(f"❌ ТГ: {r.text[:200] if r is not None else 'нет ответа'}")
 
 
-# =====================================================
-# 8. ПРОГОН
-# =====================================================
 def run_once():
     try:
         setup, punch, img_prompt = generate_post()
