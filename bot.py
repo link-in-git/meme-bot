@@ -600,4 +600,4 @@ if __name__ == "__main__":
         print("🚀 локальный цикл: Мем-AI-чики")
         while True:
             run_once()
-            time.sleep(14400)
+            time.sleep(7200)
