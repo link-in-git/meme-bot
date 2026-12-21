@@ -2,7 +2,6 @@ import requests
 import time
 import random
 import os
-import sys
 import base64
 import io
 import json
@@ -35,71 +34,61 @@ USED_TOPICS_FILE = os.getenv("USED_TOPICS_FILE", "used_topics.json")
 MAX_USED_TOPICS = 1000
 CAPTION_BASE = "Жиза? Такого здесь много, не потеряй!"
 
-# ================= РОТАЦИЯ: животные -> работа -> жизнь =================
-SLOT_CYCLE = ["животные", "работа", "жизнь"]
-ANIMALS = ["коты", "коты", "собаки", "собаки", "другой питомец"]
-PROFESSIONS = [
-    "офис и IT", "врачи и медицина", "учителя и школа", "бухгалтеры и банк",
-    "курьеры и доставка", "строители и ремонт", "продавцы и маркетплейсы",
-    "водители и транспорт", "фриланс и дедлайны",
+# Фокусы чередуются: коты/животные и работа/офис обязательно идут регулярно
+FOCUSES = [
+    "коты и животные (питомцы, коты в быту, собаки, поведение животных в домашних ситуациях)",
+    "работа, офис, дедлайны, созвоны, начальство, зарплата, корпоративная жизнь, выгорание",
+    "быт и дом (уборка, готовка, ремонт, доставка, покупки, маркетплейсы)",
+    "утро, транспорт, пробки, кофе, понедельник, сон",
+    "учёба, курсы, саморазвитие, планы, спортзал и абонементы",
+    "отношения, родственники, друзья, соцсети и переписки",
 ]
 
-# ================= БАНК МЕХАНИЗМОВ (тег, сетап, панч) =================
 JOKE_BANK = [
-    ("коты", "Кот лёг на клавиатуру", "Теперь он соавтор моего отчёта и требует гонорар кормом"),
-    ("коты", "Кот орёт в пять утра", "Не потому что голоден, а потому что у него совещание"),
-    ("коты", "Кот принёс игрушечную мышь", "Это не подарок, это отчёт о проделанной работе"),
-    ("коты", "Кот игнорирует дорогую лежанку", "Коробка от неё признана лучшим жильём года"),
-    ("коты", "Кот смотрит, когда я ем", "В его глазах я не хозяин, а персонал, задерживающий подачу"),
-    ("коты", "Кот спит на моём месте", "Я теперь сплю с краю и ещё извиняюсь"),
-    ("собаки", "Собака встречает меня у двери", "Как будто я вернулся из экспедиции, а не из магазина"),
-    ("собаки", "Собака смотрит, когда я ем", "В её глазах я не хозяин, а шведский стол с ножками"),
-    ("собаки", "Пёс принёс поводок", "Это не просьба погулять, это повестка на прогулку"),
-    ("собаки", "Собака спит на моей подушке", "Я сплю с краю и плачу за ипотеку"),
-    ("собаки", "Пёс радуется моему возвращению", "Даже если я выходил всего на минуту"),
-    ("питомцы", "Хомяк крутит колесо ночью", "У него марафон, а у меня бессонница"),
-    ("питомцы", "Попугай повторяет «алло»", "Теперь я разговариваю с ним чаще, чем с коллегами"),
-    ("питомцы", "Черепаха смотрит на меня", "В её взгляде укор, что я опаздываю уже сорок лет"),
-    ("работа", "Созвон, который мог быть письмом", "Письмо, которое могло быть молчанием"),
-    ("работа", "Коллега: «давай быстро синхронизируемся»", "Быстро — это сорок минут и три темы не по делу"),
-    ("работа", "Начальник: «есть маленькая правка»", "Маленькая правка переписала проект целиком"),
-    ("работа", "Принтер печатает, когда не срочно", "Когда срочно — он «задумался»"),
-    ("работа", "Открыл ноутбук в отпуске", "Отпуск закрылся сам"),
-    ("работа", "Программист: «починил один баг»", "Починил один — подарил три новых"),
-    ("работа", "Учитель: «это будет на контрольной»", "Контрольная состояла из всего, что он говорил мимоходом"),
-    ("работа", "Бухгалтер в отпуске", "Считает сдачу в магазине и просит чек для отчётности"),
-    ("работа", "Курьер: «я у подъезда»", "Подъезд другой, но он уверен, что это мой"),
-    ("работа", "Продавец: «последняя модель»", "Последняя модель оказалась предпоследней со скидкой"),
-    ("работа", "Водитель маршрутки: «передаём за проезд»", "Передали весь салон, а сдачу ждём до конечной"),
-    ("работа", "Фрилансер: «сделаю к вечеру»", "Вечер наступил, дедлайн — нет"),
-    ("работа", "Зарплата пришла", "И сразу ушла, даже не пообедав"),
-    ("жизнь", "Купил абонемент в зал на год", "Теперь плачу за место, где мне стыдно не появляться"),
-    ("жизнь", "Сказал себе: один эпизод перед сном", "Сезон кончился, а я всё ещё «один эпизод»"),
-    ("жизнь", "Открыл холодильник просто посмотреть", "Жду, что через пять минут там появится что-то новое"),
-    ("жизнь", "Стою на остановке в минус двадцать", "Приложение пишет «через 2 минуты» уже сорок минут"),
-    ("жизнь", "Убрался в комнате за пять минут", "Потому что гости через пять минут"),
-    ("жизнь", "Мама звонит «на минутку»", "Минутка длится сорок минут и три родственника"),
-    ("жизнь", "Купил десять одинаковых носков", "Стирка вернула девять и один чужой"),
-    ("жизнь", "Ремонт: «ещё пара дней»", "Пара дней идёт третий месяц"),
-    ("жизнь", "Бесплатный пробный период", "Забыл отменить — плачу за сервис, который открыл один раз"),
-    ("жизнь", "Доставка: «курьер уже рядом»", "Рядом — это в соседнем районе уже двадцать минут"),
-    ("жизнь", "Выпил кофе, чтобы взбодриться", "Взбодрился: теперь тревога быстрее"),
+    # Коты и животные
+    ("Кот смотрит, когда я ем", "В его глазах я не хозяин, а персонал, задерживающий подачу"),
+    ("Кот лёг на клавиатуру во время созвона", "Он не мешал работе, он вёл переговоры"),
+    ("Купил коту дорогой лежак", "Кот выбрал коробку от него и доволен"),
+    ("Кот орёт в 5 утра", "Не будильник, а биологический менеджер по расписанию"),
+    ("Пёс делает вид, что не слышит команду", "Он не тупой, он на удалёнке"),
+    ("Кот скинул кружку со стола", "Проверка гравитации прошла успешно, отчёт в глазах"),
+    ("Хотел погладить кота", "Получил пять минут любви и три царапины в подарок"),
+    ("Кот смотрит на пустую миску", "Как будто я его обворовал на всю жизнь"),
+    # Работа и офис
+    ("Купил абонемент в зал на год", "Теперь плачу за место, где мне стыдно не появляться"),
+    ("Созвон, который мог быть письмом", "Письмо, которое могло быть молчанием"),
+    ("Начальник сказал «на пять минут»", "Через сорок минут я знаю всю его биографию и планы на отпуск"),
+    ("Зарплата пришла", "И сразу ушла, даже не пообедав"),
+    ("Взял отпуск, чтобы отдохнуть", "Отдохнул так, что теперь нужен отпуск от отпуска"),
+    ("Поставил будильник на 6:00 для новой жизни", "Новая жизнь началась в 9:40 с чувства вины"),
+    ("Кэшбэк один процент на всё", "За год накопил на половину чашки кофе"),
+    ("Бесплатный пробный период", "Забыл отменить — плачу за сервис, который открыл один раз"),
+    ("Написал список дел на понедельник", "Понедельник прочитал его и рассмеялся"),
+    # Быт и повседневность
+    ("Открыл холодильник просто посмотреть", "Жду, что через пять минут там появится что-то новое"),
+    ("Убрался в комнате за пять минут", "Потому что гости через пять минут"),
+    ("Ремонт: «ещё пара дней»", "Пара дней идёт третий месяц"),
+    ("Доставка: «курьер уже рядом»", "Рядом — это в соседнем районе уже двадцать минут"),
+    ("Купил десять одинаковых носков", "Стирка вернула девять и один чужой"),
+    ("Стою на остановке в минус двадцать", "Приложение пишет «через 2 минуты» уже сорок минут"),
+    ("Начал диету с понедельника", "Понедельник пришёл, а сила воли — нет"),
+    ("Выпил кофе, чтобы взбодриться", "Взбодрился: теперь тревога быстрее"),
 ]
 
 PROMPT_TEMPLATE = """Ты — стендап-автор мем-канала. Ты сочиняешь шутки САМ.
-ФОКУС ЭТОГО ПОСТА (обязательно): __FOCUS__.
-Ситуация и панч должны быть именно про этот фокус; не уходи в другую тему.
+ФОКУС ЭТОГО ПОСТА (обязательно придерживайся): __FOCUS__
 Принципы: СЕТАП — узнаваемая конкретная ситуация из жизни.
 ПАНЧ — осмысленное предложение, неожиданный логичный поворот из сетапа (самоирония, преувеличение,
 обманутое ожидание, предмет или животное с человеческим мотивом).
 Конкретика: цифры и время ТОЛЬКО если они часть шутки или узнаваемой детали
 ('уже сорок минут', 'в 9:40', 'третий месяц', 'десять носков').
-НЕ приписывай случайное время ('в 14:20', 'в 19:30') к ситуации, где оно не нужно.
+НЕ приписывай случайное время ('в 14:20', 'в 19:30') к ситуации, где оно не нужно — это ломает естественность.
+Плохо: 'За час до прихода мамы мою посуду в 14:20'. Хорошо: 'За час до прихода мамы мою посуду'.
 Бессмыслица и случайный абсурд запрещены.
-Примеры-вдохновение (НЕ копируй, придумай своё, можно перенести механизм внутри фокуса):
+Примеры-вдохновение (НЕ копируй, придумай своё, можно перенести механизм в другой домен):
 __EXAMPLES__
-Придумай НОВУЮ ситуацию и НОВУЮ шутку сам в рамках фокуса. Не повторяй недавние шутки.
-Самопроверка: посылка узнаваема? панч осмысленный и вытекает из неё? фокус соблюдён? время и цифры уместны?
+Придумай НОВУЮ ситуацию и НОВУЮ шутку сам в рамках ФОКУСА выше. Не повторяй недавние шутки.
+Самопроверка: посылка узнаваема? панч осмысленный и вытекает из неё? время и цифры уместны (не приписаны случайно)?
 если нет — перепиши.
 Вывод строго по строкам, без markdown и звёздочек:
 ТЕМА: [5-10 слов]
@@ -139,7 +128,7 @@ STOP = {
 
 def _clean(s):
     s = (s or "").replace("**", "").replace("*", "").replace("#", "").replace("`", "")
-    s = s.replace(" ", "\n").replace(" ", "\n").replace("­", "")
+    s = s.replace("\u2028", "\n").replace("\u2029", "\n").replace("\u00ad", "")
     s = s.replace("\r\n", "\n").replace("\r", "\n")
     s = unicodedata.normalize("NFKC", s)
     s = "".join(
@@ -256,6 +245,7 @@ def ask_llm(prompt, temp=0.9):
         except requests.exceptions.Timeout:
             print(f"    ⚠️ {model}: таймаут, след. модель...")
             continue
+
         if r.status_code == 404:
             print(f"    ⚠️ {model}: нет модели, пропускаю...")
             continue
@@ -269,61 +259,48 @@ def ask_llm(prompt, temp=0.9):
         if r.status_code != 200:
             print(f"    ❌ {model} HTTP {r.status_code}: {r.text[:200]}")
             continue
+
         data = r.json()
         cands = data.get("candidates") or []
         if not cands:
             print(f"    ⚠️ {model}: пустой ответ (возможно, блокировка)")
             continue
+
         cand = cands[0]
         finish = cand.get("finishReason", "")
         if finish in ("MAX_TOKENS", "SAFETY", "RECITATION"):
             print(f"    ⚠️ {model}: ответ оборван/заблокирован ({finish}), пробую следующую...")
             continue
+
         parts = cand.get("content", {}).get("parts", [])
         text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
         if text:
             return text
+
     raise RuntimeError("no model answered")
 
 
-def current_focus():
-    slot = SLOT_CYCLE[len(HISTORY) % len(SLOT_CYCLE)]
-    if slot == "животные":
-        sub = random.choice(ANIMALS)
-        desc = ("коты и кошачьи повадки" if sub == "коты" else
-                "собаки и собачьи повадки" if sub == "собаки" else
-                "другой питомец: хомяк, попугай, черепаха, кролик, рыбки — выбери одного")
-        return slot, sub, desc
-    if slot == "работа":
-        sub = random.choice(PROFESSIONS)
-        return slot, sub, f"работа и профессия: {sub} (ситуации из этой профессии, не только офис)"
-    return slot, "быт", "быт и повседневная жизнь (уборка, доставка, подписки, ремонт, носки, диеты)"
+def build_prompt():
+    focus = FOCUSES[len(HISTORY) % len(FOCUSES)]
+    bank = JOKE_BANK
+    # Для фокуса на котов/работу подбираем релевантные примеры, если они есть
+    if "коты" in focus or "животные" in focus:
+        cats = [j for j in JOKE_BANK if any(k in (j[0] + j[1]).lower() for k in ("кот", "пёс", "пес", "собак", "лежак", "миск"))]
+        if len(cats) >= 3:
+            bank = cats + JOKE_BANK
+    elif "работа" in focus or "офис" in focus:
+        work = [j for j in JOKE_BANK if any(k in (j[0] + j[1]).lower() for k in ("работ", "офис", "начальник", "созвон", "зарплат", "отпуск", "дедлайн"))]
+        if len(work) >= 3:
+            bank = work + JOKE_BANK
 
-
-def build_prompt(focus_desc):
-    slot, sub, desc = current_focus.__wrapped__() if hasattr(current_focus, "__wrapped__") else (None, None, focus_desc)
-    return ""
-
-
-def build_prompt_for(slot, sub, desc):
-    if slot == "животные":
-        tagmap = {"коты": {"коты"}, "собаки": {"собаки"}, "другой питомец": {"питомцы"}}
-        tags = tagmap.get(sub, {"коты", "собаки", "питомцы"})
-        pool = [j for j in JOKE_BANK if j[0] in tags]
-        if not pool:
-            pool = [j for j in JOKE_BANK if j[0] in {"коты", "собаки", "питомцы"}]
-    elif slot == "работа":
-        pool = [j for j in JOKE_BANK if j[0] == "работа"]
-    else:
-        pool = [j for j in JOKE_BANK if j[0] == "жизнь"]
-    other = [j for j in JOKE_BANK if j not in pool]
-    picked = random.sample(pool, min(4, len(pool))) + random.sample(other, 1)
-    ex = "\n".join("СЕТАП: " + s + " / ПАНЧ: " + p for _, s, p in picked)
+    ex = "\n".join("СЕТАП: " + s + " / ПАНЧ: " + p for s, p in random.sample(bank, min(5, len(bank))))
     recent = "; ".join(d.get("setup", "") + " -> " + d.get("punch", "") for d in HISTORY[-8:])
-    return (PROMPT_TEMPLATE
-            .replace("__FOCUS__", desc)
-            .replace("__EXAMPLES__", ex)
-            + "\nНедавние шутки (не повторяй): " + recent + "\n")
+    return (
+        PROMPT_TEMPLATE
+        .replace("__FOCUS__", focus)
+        .replace("__EXAMPLES__", ex)
+        + "\nНедавние шутки (не повторяй): " + recent + "\n"
+    )
 
 
 def refine(setup, punch):
@@ -338,11 +315,9 @@ def refine(setup, punch):
 
 
 def generate_post():
-    slot, sub, desc = current_focus()
-    print(f"    Фокус поста: {slot} / {sub}")
     for attempt in range(1, 7):
         try:
-            resp = ask_llm(build_prompt_for(slot, sub, desc))
+            resp = ask_llm(build_prompt())
             theme = _extract(resp, "ТЕМА:", ["СЕТАП:", "ПАНЧ:", "ПРОМПТ:"])
             setup = _extract(resp, "СЕТАП:", ["ПАНЧ:", "ПРОМПТ:"])
             punch = _extract(resp, "ПАНЧ:", ["ПРОМПТ:"])
@@ -350,24 +325,25 @@ def generate_post():
             if not theme or not setup or not punch or not img:
                 print(f"    ⚠️ Попытка {attempt}: неполный ответ")
                 continue
+
             punch = refine(setup, punch)
             norm = " ".join(theme.lower().split()).strip().rstrip(".,!?;:")
+
             if norm in USED_SET or too_similar(theme, setup, punch):
                 print(f"    ⚠️ Попытка {attempt}: повтор/похоже")
                 continue
+
             HISTORY.append({
                 "theme": norm,
                 "setup": setup,
                 "punch": punch,
-                "slot": slot,
-                "sub": sub,
                 "fp": _fp(theme, setup, punch),
                 "pfp": sorted(_tokens(punch)),
                 "sfp": sorted(_tokens(setup)),
             })
             USED_SET.add(norm)
             save_history(HISTORY)
-            print(f"✅ Мем готов [{slot}/{sub}]: {setup} / {punch}")
+            print(f"✅ Мем готов: {setup} / {punch}")
             return setup, punch, img
         except Exception as e:
             print(f"❌ Ошибка генерации (попытка {attempt}): {e}")
@@ -419,7 +395,7 @@ def img_cf(prompt):
         f"/ai/run/@cf/black-forest-labs/flux-1-schnell"
     )
     sess = requests.Session()
-    sess.headers.update({"Authorization": "Bearer " + CF_API_TOKEN})
+    sess.headers.update({"Authorization": f"Bearer {CF_API_TOKEN}"})
     sess.proxies = {}
     for attempt in range(1, 4):
         print(f"[-] Cloudflare-картинка ({attempt}/3)...")
@@ -555,7 +531,7 @@ def draw_meme(path, setup, punch):
 
 
 # =====================================================
-# ВКОНТАКТЕ
+# ВКОНТАКТЕ (ИСПРАВЛЕНА ЗАГРУЗКА ФОТО)
 # =====================================================
 def vk_req(method, token, **params):
     params.update({"access_token": token, "v": VK_API_VERSION})
@@ -564,34 +540,65 @@ def vk_req(method, token, **params):
 
 def vk_upload(path, gid):
     last = None
-    for t in range(1, 4):
+    ua = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/124.0.0.0 Safari/537.36"
+    )
+    for t in range(1, 5):
         try:
             up = vk_req("photos.getWallUploadServer", VK_TOKEN, group_id=gid)
-            if "error" in up:
-                raise RuntimeError(str(up["error"]))
+            if "error" in up or not up.get("response", {}).get("upload_url"):
+                raise RuntimeError(f"getWallUploadServer: {up.get('error') or up}")
+
+            upload_url = up["response"]["upload_url"]
+
             sess = requests.Session()
+            sess.trust_env = False
             sess.proxies = {}
+            sess.headers.update({
+                "User-Agent": ua,
+                "Accept": "*/*",
+                "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
+                "Origin": "https://vk.com",
+                "Referer": "https://vk.com/",
+            })
+
             with open(path, "rb") as f:
                 r = sess.post(
-                    up["response"]["upload_url"],
-                    files={"file1": ("upload.jpg", f, "image/jpeg")},
-                    timeout=120,
+                    upload_url,
+                    files={"file1": ("photo.jpg", f, "image/jpeg")},
+                    timeout=(15, 120),
                 )
-            ud = r.json()
-            if "error" in ud or not ud.get("photo"):
-                raise RuntimeError("bad upload")
+
+            if r.status_code != 200:
+                raise RuntimeError(f"upload HTTP {r.status_code}: {r.text[:200]!r}")
+
+            try:
+                ud = r.json()
+            except Exception:
+                raise RuntimeError(f"upload не JSON ({r.status_code}): {r.text[:200]!r}")
+
+            if "error" in ud:
+                raise RuntimeError(f"upload: {ud['error']}")
+            if not ud.get("photo"):
+                raise RuntimeError(f"пустой photo: {ud}")
+
             save = vk_req("photos.saveWallPhoto", VK_TOKEN, group_id=gid, **ud)
-            if "error" in save:
-                raise RuntimeError(str(save["error"]))
+            if "error" in save or not save.get("response"):
+                raise RuntimeError(f"saveWallPhoto: {save.get('error') or save}")
+
             ph = save["response"][0]
             if ph["owner_id"] > 0:
                 print(f"    ⚠️ фото на личной стене (owner={ph['owner_id']}) — добавьте владельца токена в руководители!")
             return f"photo{ph['owner_id']}_{ph['id']}"
+
         except Exception as e:
             last = e
-            print(f"    ⚠️ загрузка {t}/3: {e}")
+            print(f"    ⚠️ загрузка {t}/4: {e}")
             time.sleep(2 * t)
-    raise RuntimeError(str(last))
+
+    raise RuntimeError(f"фото не загружено: {last}")
 
 
 def post_vk(text, path):
@@ -602,6 +609,7 @@ def post_vk(text, path):
     if not path or not os.path.exists(path):
         print("🚫 Нет фото — ВК НЕ публикуем")
         return False
+
     gid = str(VK_GROUP_ID).lstrip("-")
     print("    [1/2] Загружаю фото...")
     try:
@@ -610,6 +618,7 @@ def post_vk(text, path):
     except Exception as e:
         print(f"    🚫 Фото не загружено: {e} — ВК НЕ публикуем")
         return False
+
     print("    [2/2] Публикую пост...")
     r = vk_req("wall.post", VK_GROUP_TOKEN, owner_id=-int(gid), message=text, from_group=1, attachments=att)
     if "error" in r:
@@ -628,15 +637,19 @@ def run_once():
         if not setup or not punch or not img:
             print("🚫 ИТОГ: мем не сгенерирован")
             return False
+
         path = make_image(img)
         if not path:
             print("🚫 ИТОГ: картинка не получена")
             return False
+
         path = draw_meme(path, setup, punch)
         ok = post_vk(CAPTION_BASE, path)
+
         if os.path.exists(path):
             os.remove(path)
             print("🗑️ временный файл удалён")
+
         if ok:
             print("✅ ИТОГ: мем опубликован в ВК")
             return True
@@ -652,7 +665,7 @@ def run_once():
 if __name__ == "__main__":
     if os.getenv("RUN_ONCE") == "1":
         print("🚀 GitHub Actions: мем-канал (VK)")
-        sys.exit(0 if run_once() else 1)
+        run_once()
     else:
         print("🚀 локальный цикл: мем-канал (VK)")
         while True:
