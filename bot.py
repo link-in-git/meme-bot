@@ -567,7 +567,7 @@ def vk_upload(path, gid):
             with open(path, "rb") as f:
                 r = sess.post(
                     upload_url,
-                    files={"file1": ("photo.jpg", f, "image/jpeg")},
+                    files={"photo": ("photo.jpg", f, "image/jpeg")},
                     timeout=(15, 120),
                 )
 
