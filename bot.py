@@ -2,6 +2,7 @@ import requests
 import time
 import random
 import os
+import sys
 import base64
 import io
 import json
@@ -9,106 +10,108 @@ import re
 import unicodedata
 from PIL import Image, ImageDraw, ImageFont
 
-# ================= НАСТРОЙКИ (ТОЛЬКО VK + ИИ, МЕМ-КАНАЛ) =================
 VK_TOKEN = os.getenv("VK_TOKEN", "")
 VK_GROUP_TOKEN = os.getenv("VK_GROUP_TOKEN", "")
 VK_GROUP_ID = os.getenv("VK_GROUP_ID", "")
 VK_API_VERSION = "5.199"
-
 CF_ACCOUNT_ID = os.getenv("CF_ACCOUNT_ID", "")
 CF_API_TOKEN = os.getenv("CF_API_TOKEN", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_PROXY = os.getenv("GEMINI_PROXY", "")
-
-GEMINI_MODELS = [
-    "gemini-flash-latest",
-    "gemini-flash-lite-latest",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
-]
+GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
 GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
 IMAGE_ENGINE = os.getenv("IMAGE_ENGINE", "gemini")
-
 USED_TOPICS_FILE = os.getenv("USED_TOPICS_FILE", "used_topics.json")
 MAX_USED_TOPICS = 1000
 CAPTION_BASE = "Жиза? Такого здесь много, не потеряй!"
 
-# Фокусы чередуются: коты/животные и работа/офис обязательно идут регулярно
-FOCUSES = [
-    "коты и животные (питомцы, коты в быту, собаки, поведение животных в домашних ситуациях)",
-    "работа, офис, дедлайны, созвоны, начальство, зарплата, корпоративная жизнь, выгорание",
-    "быт и дом (уборка, готовка, ремонт, доставка, покупки, маркетплейсы)",
-    "утро, транспорт, пробки, кофе, понедельник, сон",
-    "учёба, курсы, саморазвитие, планы, спортзал и абонементы",
-    "отношения, родственники, друзья, соцсети и переписки",
-]
+SLOT_CYCLE = ["животные", "работа", "жизнь"]
+ANIMALS = ["коты", "коты", "собаки", "собаки", "другой питомец"]
+PROFESSIONS = ["офис и IT", "врачи и медицина", "учителя и школа", "бухгалтеры и банк",
+               "курьеры и доставка", "строители и ремонт", "продавцы и маркетплейсы",
+               "водители и транспорт", "фриланс и дедлайны"]
 
 JOKE_BANK = [
-    # Коты и животные
-    ("Кот смотрит, когда я ем", "В его глазах я не хозяин, а персонал, задерживающий подачу"),
-    ("Кот лёг на клавиатуру во время созвона", "Он не мешал работе, он вёл переговоры"),
-    ("Купил коту дорогой лежак", "Кот выбрал коробку от него и доволен"),
-    ("Кот орёт в 5 утра", "Не будильник, а биологический менеджер по расписанию"),
-    ("Пёс делает вид, что не слышит команду", "Он не тупой, он на удалёнке"),
-    ("Кот скинул кружку со стола", "Проверка гравитации прошла успешно, отчёт в глазах"),
-    ("Хотел погладить кота", "Получил пять минут любви и три царапины в подарок"),
-    ("Кот смотрит на пустую миску", "Как будто я его обворовал на всю жизнь"),
-    # Работа и офис
-    ("Купил абонемент в зал на год", "Теперь плачу за место, где мне стыдно не появляться"),
-    ("Созвон, который мог быть письмом", "Письмо, которое могло быть молчанием"),
-    ("Начальник сказал «на пять минут»", "Через сорок минут я знаю всю его биографию и планы на отпуск"),
-    ("Зарплата пришла", "И сразу ушла, даже не пообедав"),
-    ("Взял отпуск, чтобы отдохнуть", "Отдохнул так, что теперь нужен отпуск от отпуска"),
-    ("Поставил будильник на 6:00 для новой жизни", "Новая жизнь началась в 9:40 с чувства вины"),
-    ("Кэшбэк один процент на всё", "За год накопил на половину чашки кофе"),
-    ("Бесплатный пробный период", "Забыл отменить — плачу за сервис, который открыл один раз"),
-    ("Написал список дел на понедельник", "Понедельник прочитал его и рассмеялся"),
-    # Быт и повседневность
-    ("Открыл холодильник просто посмотреть", "Жду, что через пять минут там появится что-то новое"),
-    ("Убрался в комнате за пять минут", "Потому что гости через пять минут"),
-    ("Ремонт: «ещё пара дней»", "Пара дней идёт третий месяц"),
-    ("Доставка: «курьер уже рядом»", "Рядом — это в соседнем районе уже двадцать минут"),
-    ("Купил десять одинаковых носков", "Стирка вернула девять и один чужой"),
-    ("Стою на остановке в минус двадцать", "Приложение пишет «через 2 минуты» уже сорок минут"),
-    ("Начал диету с понедельника", "Понедельник пришёл, а сила воли — нет"),
-    ("Выпил кофе, чтобы взбодриться", "Взбодрился: теперь тревога быстрее"),
+    ("коты", "Кот лёг на клавиатуру", "Теперь он соавтор моего отчёта и требует гонорар кормом"),
+    ("коты", "Кот орёт в пять утра", "Не потому что голоден, а потому что у него совещание"),
+    ("коты", "Кот принёс игрушечную мышь", "Это не подарок, это отчёт о проделанной работе"),
+    ("коты", "Кот игнорирует дорогую лежанку", "Коробка от неё признана лучшим жильём года"),
+    ("коты", "Кот смотрит, когда я ем", "В его глазах я не хозяин, а персонал, задерживающий подачу"),
+    ("коты", "Кот спит на моём месте", "Я теперь сплю с краю и ещё извиняюсь"),
+    ("собаки", "Собака встречает меня у двери", "Как будто я вернулся из экспедиции, а не из магазина"),
+    ("собаки", "Собака смотрит, когда я ем", "В её глазах я не хозяин, а шведский стол с ножками"),
+    ("собаки", "Пёс принёс поводок", "Это не просьба погулять, это повестка на прогулку"),
+    ("собаки", "Собака спит на моей подушке", "Я сплю с краю и плачу за ипотеку"),
+    ("собаки", "Пёс радуется моему возвращению", "Даже если я выходил всего на минуту"),
+    ("питомцы", "Хомяк крутит колесо ночью", "У него марафон, а у меня бессонница"),
+    ("питомцы", "Попугай повторяет «алло»", "Теперь я разговариваю с ним чаще, чем с коллегами"),
+    ("питомцы", "Черепаха смотрит на меня", "В её взгляде укор, что я опаздываю уже сорок лет"),
+    ("работа", "Созвон, который мог быть письмом", "Письмо, которое могло быть молчанием"),
+    ("работа", "Коллега: «давай быстро синхронизируемся»", "Быстро — это сорок минут и три темы не по делу"),
+    ("работа", "Начальник: «есть маленькая правка»", "Маленькая правка переписала проект целиком"),
+    ("работа", "Принтер печатает, когда не срочно", "Когда срочно — он «задумался»"),
+    ("работа", "Открыл ноутбук в отпуске", "Отпуск закрылся сам"),
+    ("работа", "Программист: «починил один баг»", "Починил один — подарил три новых"),
+    ("работа", "Учитель: «это будет на контрольной»", "Контрольная состояла из всего, что он говорил мимоходом"),
+    ("работа", "Бухгалтер в отпуске", "Считает сдачу в магазине и просит чек для отчётности"),
+    ("работа", "Курьер: «я у подъезда»", "Подъезд другой, но он уверен, что это мой"),
+    ("работа", "Продавец: «последняя модель»", "Последняя модель оказалась предпоследней со скидкой"),
+    ("работа", "Водитель маршрутки: «передаём за проезд»", "Передали весь салон, а сдачу ждём до конечной"),
+    ("работа", "Фрилансер: «сделаю к вечеру»", "Вечер наступил, дедлайн — нет"),
+    ("работа", "Зарплата пришла", "И сразу ушла, даже не пообедав"),
+    ("жизнь", "Купил абонемент в зал на год", "Теперь плачу за место, где мне стыдно не появляться"),
+    ("жизнь", "Сказал себе: один эпизод перед сном", "Сезон кончился, а я всё ещё «один эпизод»"),
+    ("жизнь", "Открыл холодильник просто посмотреть", "Жду, что через пять минут там появится что-то новое"),
+    ("жизнь", "Стою на остановке в минус двадцать", "Приложение пишет «через 2 минуты» уже сорок минут"),
+    ("жизнь", "Убрался в комнате за пять минут", "Потому что гости через пять минут"),
+    ("жизнь", "Мама звонит «на минутку»", "Минутка длится сорок минут и три родственника"),
+    ("жизнь", "Купил десять одинаковых носков", "Стирка вернула девять и один чужой"),
+    ("жизнь", "Ремонт: «ещё пара дней»", "Пара дней идёт третий месяц"),
+    ("жизнь", "Бесплатный пробный период", "Забыл отменить — плачу за сервис, который открыл один раз"),
+    ("жизнь", "Доставка: «курьер уже рядом»", "Рядом — это в соседнем районе уже двадцать минут"),
+    ("жизнь", "Выпил кофе, чтобы взбодриться", "Взбодрился: теперь тревога быстрее"),
 ]
 
 PROMPT_TEMPLATE = """Ты — стендап-автор мем-канала. Ты сочиняешь шутки САМ.
-ФОКУС ЭТОГО ПОСТА (обязательно придерживайся): __FOCUS__
+ФОКУС ЭТОГО ПОСТА (обязательно): __FOCUS__.
+Ситуация и панч должны быть именно про этот фокус; не уходи в другую тему.
 Принципы: СЕТАП — узнаваемая конкретная ситуация из жизни.
 ПАНЧ — осмысленное предложение, неожиданный логичный поворот из сетапа (самоирония, преувеличение,
 обманутое ожидание, предмет или животное с человеческим мотивом).
-Конкретика: цифры и время ТОЛЬКО если они часть шутки или узнаваемой детали
-('уже сорок минут', 'в 9:40', 'третий месяц', 'десять носков').
-НЕ приписывай случайное время ('в 14:20', 'в 19:30') к ситуации, где оно не нужно — это ломает естественность.
-Плохо: 'За час до прихода мамы мою посуду в 14:20'. Хорошо: 'За час до прихода мамы мою посуду'.
-Бессмыслица и случайный абсурд запрещены.
-Примеры-вдохновение (НЕ копируй, придумай своё, можно перенести механизм в другой домен):
+Конкретика: цифры и время ТОЛЬКО если они часть шутки ('уже сорок минут', 'в 9:40', 'третий месяц').
+НЕ приписывай случайное время ('в 14:20') туда, где оно не нужно. Бессмыслица запрещена.
+Примеры-вдохновение (НЕ копируй, придумай своё):
 __EXAMPLES__
-Придумай НОВУЮ ситуацию и НОВУЮ шутку сам в рамках ФОКУСА выше. Не повторяй недавние шутки.
-Самопроверка: посылка узнаваема? панч осмысленный и вытекает из неё? время и цифры уместны (не приписаны случайно)?
-если нет — перепиши.
+Придумай НОВУЮ ситуацию и НОВУЮ шутку сам в рамках фокуса. Не повторяй недавние шутки.
+Самопроверка: посылка узнаваема? панч осмысленный и вытекает из неё? фокус соблюдён? время уместно?
 Вывод строго по строкам, без markdown и звёздочек:
 ТЕМА: [5-10 слов]
 СЕТАП: [одна строка до 60 символов]
 ПАНЧ: [одна строка до 60 символов]
-ПРОМПТ: [англ. комичная сцена ситуации маслом, до 25 слов, начни с 'Absurd humorous oil painting, visible brushstrokes, palette knife texture,'; без текста и букв]
+ПРОМПТ: [англ. комичная сцена маслом, до 25 слов, начни с 'Absurd humorous oil painting, visible brushstrokes, palette knife texture,'; без текста и букв]
+"""
+
+FALLBACK_PROMPT = """Напиши короткий мем про кота или собаку или офисную работу.
+СЕТАП — узнаваемая ситуация (до 60 симв). ПАНЧ — неожиданный логичный поворот (до 60 симв).
+Без случайного времени, без бессмыслицы. Примеры:
+СЕТАП: Кот лёг на клавиатуру / ПАНЧ: Теперь он соавтор отчёта и требует гонорар кормом
+СЕТАП: Созвон, который мог быть письмом / ПАНЧ: Письмо, которое могло быть молчанием
+Вывод строго:
+ТЕМА: [...]
+СЕТАП: [...]
+ПАНЧ: [...]
+ПРОМПТ: [англ. комичная сцена маслом, до 25 слов, начни с 'Absurd humorous oil painting, visible brushstrokes, palette knife texture,'; без текста]
 """
 
 REFINE_TEMPLATE = """Ты — редактор мемов.
 СЕТАП: __SETUP__
 ПАНЧ: __PUNCH__
-Проверь: панч осмысленный, вытекает из сетапа и переворачивает его? Время и цифры уместны (часть шутки),
-а не приписаны случайно? Убери неуместное случайное время/цифры. Если панч слабый или бессмысленный — перепиши
-(одна строка до 60 символов), сохранив сетап. Если хорошо — верни без изменений.
+Панч осмысленный, вытекает из сетапа и переворачивает его? Время и цифры уместны?
+Убери неуместное случайное время/цифры. Если панч слабый — перепиши (до 60 симв), сохранив сетап.
 Верни ТОЛЬКО одну строку панча.
 """
 
-STYLE_PREFIX = (
-    "Absurd humorous oil painting, visible brushstrokes, palette knife texture, comedic composition. "
-)
+STYLE_PREFIX = "Absurd humorous oil painting, visible brushstrokes, palette knife texture, comedic composition. "
 OIL_SUFFIX = (
     ", traditional oil painting on canvas, visible brushstrokes and palette knife texture, "
     "impasto paint ridges catching light, linen canvas showing through, painterly not photographic, "
@@ -116,26 +119,21 @@ OIL_SUFFIX = (
     "no artifacts, no deformed anatomy, ABSOLUTELY NO TEXT, NO LETTERS, NO WORDS, NO LABELS, NO SIGNS, NO WATERMARK"
 )
 
-STOP = {
-    "когда", "потому", "который", "которая", "которые", "если", "только", "очень", "просто", "будто",
-    "этого", "этой", "этих", "этим", "тому", "чем", "чему", "чего", "тогда", "теперь", "здесь", "там",
-    "тут", "вот", "даже", "лишь", "почти", "совсем", "вообще", "конечно", "например", "такой", "такая",
-    "такое", "такие", "один", "одна", "одно", "все", "всех", "всем", "нами", "вами", "ними", "меня",
-    "тебя", "себя", "него", "неё", "них", "нам", "вам", "мне", "тебе", "себе", "тобой", "собой", "уже",
-    "ещё", "никогда", "всегда", "каждый", "свой", "своя", "свои", "своё"
-}
+STOP = {"когда","потому","который","которая","которые","если","только","очень","просто","будто",
+        "этого","этой","этих","этим","тому","чем","чему","чего","тогда","теперь","здесь","там",
+        "тут","вот","даже","лишь","почти","совсем","вообще","конечно","например","такой","такая",
+        "такое","такие","один","одна","одно","все","всех","всем","нами","вами","ними","меня",
+        "тебя","себя","него","неё","них","нам","вам","мне","тебе","себе","тобой","собой","уже",
+        "ещё","никогда","всегда","каждый","свой","своя","свои","своё"}
 
 
 def _clean(s):
     s = (s or "").replace("**", "").replace("*", "").replace("#", "").replace("`", "")
-    s = s.replace("\u2028", "\n").replace("\u2029", "\n").replace("\u00ad", "")
+    s = s.replace(" ", "\n").replace(" ", "\n").replace("­", "")
     s = s.replace("\r\n", "\n").replace("\r", "\n")
     s = unicodedata.normalize("NFKC", s)
-    s = "".join(
-        ch for ch in s
-        if unicodedata.category(ch) not in ("Mn", "Cf", "Co")
-        and not (0x1D00 <= ord(ch) <= 0x1D7F)
-    )
+    s = "".join(ch for ch in s if unicodedata.category(ch) not in ("Mn", "Cf", "Co")
+                and not (0x1D00 <= ord(ch) <= 0x1D7F))
     return "\n".join(ln.strip() for ln in s.split("\n")).strip()
 
 
@@ -226,81 +224,79 @@ def _call(model, prompt, sess, temp):
     gen_cfg = {"temperature": temp, "maxOutputTokens": 2048}
     if "2.5" in model:
         gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
-    body = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": gen_cfg,
-    }
-    r = sess.post(url, json=body, timeout=(15, 240))
+    body = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": gen_cfg}
+    r = sess.post(url, json=body, timeout=(15, 120))
     if r.status_code == 400 and "thinkingConfig" in body["generationConfig"]:
         body["generationConfig"].pop("thinkingConfig", None)
-        r = sess.post(url, json=body, timeout=(15, 240))
+        r = sess.post(url, json=body, timeout=(15, 120))
     return r
 
 
 def ask_llm(prompt, temp=0.9):
     sess = _session()
     for model in GEMINI_MODELS:
-        try:
-            r = _call(model, prompt, sess, temp)
-        except requests.exceptions.Timeout:
-            print(f"    ⚠️ {model}: таймаут, след. модель...")
-            continue
-
-        if r.status_code == 404:
-            print(f"    ⚠️ {model}: нет модели, пропускаю...")
-            continue
-        if r.status_code == 429:
-            print(f"    ⚠️ {model}: 429 (лимит), пробую следующую...")
-            continue
-        if r.status_code == 503:
-            print(f"    ⚠️ {model}: 503 (перегрузка), жду 10с...")
-            time.sleep(10)
-            continue
-        if r.status_code != 200:
-            print(f"    ❌ {model} HTTP {r.status_code}: {r.text[:200]}")
-            continue
-
-        data = r.json()
-        cands = data.get("candidates") or []
-        if not cands:
-            print(f"    ⚠️ {model}: пустой ответ (возможно, блокировка)")
-            continue
-
-        cand = cands[0]
-        finish = cand.get("finishReason", "")
-        if finish in ("MAX_TOKENS", "SAFETY", "RECITATION"):
-            print(f"    ⚠️ {model}: ответ оборван/заблокирован ({finish}), пробую следующую...")
-            continue
-
-        parts = cand.get("content", {}).get("parts", [])
-        text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
-        if text:
-            return text
-
+        for attempt in range(1, 3):          # 2 попытки на модель с backoff
+            try:
+                r = _call(model, prompt, sess, temp)
+            except requests.exceptions.Timeout:
+                print(f"    ⚠️ {model}: таймаут, след. модель...")
+                break
+            if r.status_code == 404:
+                break
+            if r.status_code == 429:
+                wait = 15 + attempt * 10
+                print(f"    ⚠️ {model}: 429, жду {wait}с (попытка {attempt}/2)...")
+                time.sleep(wait)
+                continue
+            if r.status_code == 503:
+                time.sleep(8)
+                continue
+            if r.status_code != 200:
+                print(f"    ❌ {model} HTTP {r.status_code}: {r.text[:150]}")
+                break
+            data = r.json()
+            cands = data.get("candidates") or []
+            if not cands:
+                break
+            cand = cands[0]
+            if cand.get("finishReason", "") in ("MAX_TOKENS", "SAFETY", "RECITATION"):
+                break
+            parts = cand.get("content", {}).get("parts", [])
+            text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+            if text:
+                return text
+            break
     raise RuntimeError("no model answered")
 
 
-def build_prompt():
-    focus = FOCUSES[len(HISTORY) % len(FOCUSES)]
-    bank = JOKE_BANK
-    # Для фокуса на котов/работу подбираем релевантные примеры, если они есть
-    if "коты" in focus or "животные" in focus:
-        cats = [j for j in JOKE_BANK if any(k in (j[0] + j[1]).lower() for k in ("кот", "пёс", "пес", "собак", "лежак", "миск"))]
-        if len(cats) >= 3:
-            bank = cats + JOKE_BANK
-    elif "работа" in focus or "офис" in focus:
-        work = [j for j in JOKE_BANK if any(k in (j[0] + j[1]).lower() for k in ("работ", "офис", "начальник", "созвон", "зарплат", "отпуск", "дедлайн"))]
-        if len(work) >= 3:
-            bank = work + JOKE_BANK
+def current_focus():
+    slot = SLOT_CYCLE[len(HISTORY) % len(SLOT_CYCLE)]
+    if slot == "животные":
+        sub = random.choice(ANIMALS)
+        desc = ("коты и кошачьи повадки" if sub == "коты" else
+                "собаки и собачьи повадки" if sub == "собаки" else
+                "другой питомец: хомяк, попугай, черепаха, кролик, рыбки")
+        return slot, sub, desc
+    if slot == "работа":
+        sub = random.choice(PROFESSIONS)
+        return slot, sub, f"работа и профессия: {sub}"
+    return slot, "быт", "быт и повседневная жизнь"
 
-    ex = "\n".join("СЕТАП: " + s + " / ПАНЧ: " + p for s, p in random.sample(bank, min(5, len(bank))))
+
+def build_prompt_for(slot, sub, desc):
+    if slot == "животные":
+        tags = {"коты": {"коты"}, "собаки": {"собаки"}, "другой питомец": {"питомцы"}}.get(sub, {"коты", "собаки", "питомцы"})
+        pool = [j for j in JOKE_BANK if j[0] in tags] or [j for j in JOKE_BANK if j[0] in {"коты", "собаки", "питомцы"}]
+    elif slot == "работа":
+        pool = [j for j in JOKE_BANK if j[0] == "работа"]
+    else:
+        pool = [j for j in JOKE_BANK if j[0] == "жизнь"]
+    other = [j for j in JOKE_BANK if j not in pool]
+    picked = random.sample(pool, min(4, len(pool))) + random.sample(other, 1)
+    ex = "\n".join("СЕТАП: " + s + " / ПАНЧ: " + p for _, s, p in picked)
     recent = "; ".join(d.get("setup", "") + " -> " + d.get("punch", "") for d in HISTORY[-8:])
-    return (
-        PROMPT_TEMPLATE
-        .replace("__FOCUS__", focus)
-        .replace("__EXAMPLES__", ex)
-        + "\nНедавние шутки (не повторяй): " + recent + "\n"
-    )
+    return (PROMPT_TEMPLATE.replace("__FOCUS__", desc).replace("__EXAMPLES__", ex)
+            + "\nНедавние шутки (не повторяй): " + recent + "\n")
 
 
 def refine(setup, punch):
@@ -314,46 +310,48 @@ def refine(setup, punch):
     return punch
 
 
-def generate_post():
-    for attempt in range(1, 7):
+def _try_prompt(prompt, attempts, tag):
+    for attempt in range(1, attempts + 1):
         try:
-            resp = ask_llm(build_prompt())
+            resp = ask_llm(prompt)
             theme = _extract(resp, "ТЕМА:", ["СЕТАП:", "ПАНЧ:", "ПРОМПТ:"])
             setup = _extract(resp, "СЕТАП:", ["ПАНЧ:", "ПРОМПТ:"])
             punch = _extract(resp, "ПАНЧ:", ["ПРОМПТ:"])
             img = _extract(resp, "ПРОМПТ:", [])
             if not theme or not setup or not punch or not img:
-                print(f"    ⚠️ Попытка {attempt}: неполный ответ")
+                print(f"    ⚠️ {tag} попытка {attempt}: неполный ответ")
                 continue
-
             punch = refine(setup, punch)
             norm = " ".join(theme.lower().split()).strip().rstrip(".,!?;:")
-
             if norm in USED_SET or too_similar(theme, setup, punch):
-                print(f"    ⚠️ Попытка {attempt}: повтор/похоже")
+                print(f"    ⚠️ {tag} попытка {attempt}: повтор/похоже")
                 continue
-
-            HISTORY.append({
-                "theme": norm,
-                "setup": setup,
-                "punch": punch,
-                "fp": _fp(theme, setup, punch),
-                "pfp": sorted(_tokens(punch)),
-                "sfp": sorted(_tokens(setup)),
-            })
-            USED_SET.add(norm)
-            save_history(HISTORY)
-            print(f"✅ Мем готов: {setup} / {punch}")
-            return setup, punch, img
+            return theme, setup, punch, img, norm
         except Exception as e:
-            print(f"❌ Ошибка генерации (попытка {attempt}): {e}")
-            time.sleep(3 * attempt)
-    return "", "", ""
+            print(f"❌ {tag} ошибка (попытка {attempt}): {e}")
+            time.sleep(2 * attempt)
+    return None
 
 
-# =====================================================
-# КАРТИНКИ
-# =====================================================
+def generate_post():
+    slot, sub, desc = current_focus()
+    print(f"    Фокус поста: {slot} / {sub}")
+    got = _try_prompt(build_prompt_for(slot, sub, desc), 4, "основной")
+    if not got:
+        print("    ⚠️ Основной промпт не дал мема — пробую запасной...")
+        got = _try_prompt(FALLBACK_PROMPT, 2, "запасной")
+    if not got:
+        return "", "", ""
+    theme, setup, punch, img, norm = got
+    HISTORY.append({"theme": norm, "setup": setup, "punch": punch, "slot": slot, "sub": sub,
+                    "fp": _fp(theme, setup, punch),
+                    "pfp": sorted(_tokens(punch)), "sfp": sorted(_tokens(setup))})
+    USED_SET.add(norm)
+    save_history(HISTORY)
+    print(f"✅ Мем готов [{slot}/{sub}]: {setup} / {punch}")
+    return setup, punch, img
+
+
 def _final(p):
     return STYLE_PREFIX + p + OIL_SUFFIX
 
@@ -361,49 +359,47 @@ def _final(p):
 def img_gemini(prompt):
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_IMAGE_MODEL}:generateContent"
     sess = _session()
-    for attempt in range(1, 5):
+    for attempt in range(1, 3):
         try:
-            r = sess.post(url, json={"contents": [{"parts": [{"text": _final(prompt)}]}]}, timeout=(15, 240))
+            r = sess.post(url, json={"contents": [{"parts": [{"text": _final(prompt)}]}]}, timeout=(15, 120))
             if r.status_code in (429, 503):
-                print(f"    ⚠️ Gemini-image {r.status_code}, жду 30с ({attempt}/4)...")
-                time.sleep(30)
+                print(f"    ⚠️ Gemini-image {r.status_code}, жду 15с ({attempt}/2)...")
+                time.sleep(15)
                 continue
             if r.status_code == 404:
                 return None
             if r.status_code != 200:
-                print(f"    ⚠️ Gemini-image HTTP {r.status_code}: {r.text[:200]}")
-                time.sleep(3 * attempt)
+                print(f"    ⚠️ Gemini-image HTTP {r.status_code}")
+                time.sleep(3)
                 continue
             for cand in r.json().get("candidates", []):
                 for part in cand.get("content", {}).get("parts", []):
                     inline = part.get("inlineData") or part.get("inline_data")
                     if inline and inline.get("data"):
                         im = Image.open(io.BytesIO(base64.b64decode(inline["data"]))).convert("RGB")
-                        im.save("temp_post.jpg", format="JPEG", quality=92, optimize=False, progressive=False)
+                        im.save("temp_post.jpg", format="JPEG", quality=92)
                         print(f"✅ Gemini-картинка ({os.path.getsize('temp_post.jpg')} байт)")
                         return "temp_post.jpg"
-            time.sleep(3 * attempt)
+            time.sleep(3)
         except Exception as e:
             print(f"    ⚠️ Gemini-image: {e}")
-            time.sleep(3 * attempt)
+            time.sleep(3)
     return None
 
 
 def img_cf(prompt):
-    url = (
-        f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}"
-        f"/ai/run/@cf/black-forest-labs/flux-1-schnell"
-    )
+    url = (f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}"
+           f"/ai/run/@cf/black-forest-labs/flux-1-schnell")
     sess = requests.Session()
     sess.headers.update({"Authorization": f"Bearer {CF_API_TOKEN}"})
     sess.proxies = {}
-    for attempt in range(1, 4):
-        print(f"[-] Cloudflare-картинка ({attempt}/3)...")
+    for attempt in range(1, 3):
+        print(f"[-] Cloudflare-картинка ({attempt}/2)...")
         try:
-            r = sess.post(url, json={"prompt": _final(prompt)}, timeout=(10, 180))
+            r = sess.post(url, json={"prompt": _final(prompt)}, timeout=(10, 90))
             if r.status_code != 200:
-                print(f"⚠️ Cloudflare HTTP {r.status_code}: {r.text[:150]}")
-                time.sleep(2 * attempt)
+                print(f"⚠️ Cloudflare HTTP {r.status_code}")
+                time.sleep(2)
                 continue
             ct = r.headers.get("Content-Type", "")
             data = None
@@ -415,42 +411,31 @@ def img_cf(prompt):
             elif "image" in ct:
                 data = r.content
             if not data:
-                time.sleep(2 * attempt)
+                time.sleep(2)
                 continue
             im = Image.open(io.BytesIO(data)).convert("RGB")
-            im.save("temp_post.jpg", format="JPEG", quality=92, optimize=False, progressive=False)
+            im.save("temp_post.jpg", format="JPEG", quality=92)
             print(f"✅ Cloudflare-картинка ({os.path.getsize('temp_post.jpg')} байт)")
             return "temp_post.jpg"
         except Exception as e:
             print(f"⚠️ Cloudflare: {e}")
-            time.sleep(3 * attempt)
+            time.sleep(3)
     return None
 
 
 def make_image(prompt):
-    for rnd in range(1, 3):
-        if IMAGE_ENGINE == "gemini":
-            p = img_gemini(prompt)
-            if p:
-                return p
-            print("    ⚠️ Gemini не смог, пробую Cloudflare...")
-        p = img_cf(prompt)
+    if IMAGE_ENGINE == "gemini":
+        p = img_gemini(prompt)
         if p:
             return p
-        print(f"    ⚠️ Раунд {rnd}: картинки нет, повторяю...")
-        time.sleep(5)
-    return None
+        print("    ⚠️ Gemini не смог, пробую Cloudflare...")
+    return img_cf(prompt)
 
 
-# =====================================================
-# ОТРИСОВКА МЕМА
-# =====================================================
 def _font(size):
-    for path in [
-        "C:\\Windows\\Fonts\\arialbd.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-    ]:
+    for path in ["C:\\Windows\\Fonts\\arialbd.ttf",
+                 "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                 "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"]:
         try:
             return ImageFont.truetype(path, size)
         except Exception:
@@ -509,20 +494,17 @@ def draw_meme(path, setup, punch):
         if not chosen:
             font = _font(16)
             chosen = (font, 2, wrap(tt, font, 2), wrap(bt, font, 2), 18)
-
         font, stroke, top, bot, lh = chosen
         y = int(h * 0.03)
         for ln in top:
             tw = d.textlength(ln, font=font)
             d.text(((w - tw) / 2, y), ln, font=font, fill="white", stroke_width=stroke, stroke_fill="black")
             y += lh
-
         y = h - int(h * 0.03) - len(bot) * lh
         for ln in bot:
             tw = d.textlength(ln, font=font)
             d.text(((w - tw) / 2, y), ln, font=font, fill="white", stroke_width=stroke, stroke_fill="black")
             y += lh
-
         im.save(path, format="JPEG", quality=95)
         return path
     except Exception as e:
@@ -530,9 +512,6 @@ def draw_meme(path, setup, punch):
         return path
 
 
-# =====================================================
-# ВКОНТАКТЕ (ИСПРАВЛЕНА ЗАГРУЗКА ФОТО)
-# =====================================================
 def vk_req(method, token, **params):
     params.update({"access_token": token, "v": VK_API_VERSION})
     return requests.post(f"https://api.vk.com/method/{method}", data=params, timeout=60).json()
@@ -540,86 +519,48 @@ def vk_req(method, token, **params):
 
 def vk_upload(path, gid):
     last = None
-    ua = (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/124.0.0.0 Safari/537.36"
-    )
-    for t in range(1, 5):
+    for t in range(1, 4):
         try:
             up = vk_req("photos.getWallUploadServer", VK_TOKEN, group_id=gid)
-            if "error" in up or not up.get("response", {}).get("upload_url"):
-                raise RuntimeError(f"getWallUploadServer: {up.get('error') or up}")
-
-            upload_url = up["response"]["upload_url"]
-
+            if "error" in up:
+                raise RuntimeError(str(up["error"]))
             sess = requests.Session()
-            sess.trust_env = False
             sess.proxies = {}
-            sess.headers.update({
-                "User-Agent": ua,
-                "Accept": "*/*",
-                "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
-                "Origin": "https://vk.com",
-                "Referer": "https://vk.com/",
-            })
-
             with open(path, "rb") as f:
-                r = sess.post(
-                    upload_url,
-                    files={"photo": ("photo.jpg", f, "image/jpeg")},
-                    timeout=(15, 120),
-                )
-
-            if r.status_code != 200:
-                raise RuntimeError(f"upload HTTP {r.status_code}: {r.text[:200]!r}")
-
-            try:
-                ud = r.json()
-            except Exception:
-                raise RuntimeError(f"upload не JSON ({r.status_code}): {r.text[:200]!r}")
-
-            if "error" in ud:
-                raise RuntimeError(f"upload: {ud['error']}")
-            if not ud.get("photo"):
-                raise RuntimeError(f"пустой photo: {ud}")
-
+                r = sess.post(up["response"]["upload_url"],
+                              files={"file1": ("upload.jpg", f, "image/jpeg")}, timeout=120)
+            ud = r.json()
+            if "error" in ud or not ud.get("photo"):
+                raise RuntimeError("bad upload")
             save = vk_req("photos.saveWallPhoto", VK_TOKEN, group_id=gid, **ud)
-            if "error" in save or not save.get("response"):
-                raise RuntimeError(f"saveWallPhoto: {save.get('error') or save}")
-
+            if "error" in save:
+                raise RuntimeError(str(save["error"]))
             ph = save["response"][0]
             if ph["owner_id"] > 0:
-                print(f"    ⚠️ фото на личной стене (owner={ph['owner_id']}) — добавьте владельца токена в руководители!")
+                print(f"    ⚠️ фото на личной стене (owner={ph['owner_id']})")
             return f"photo{ph['owner_id']}_{ph['id']}"
-
         except Exception as e:
             last = e
-            print(f"    ⚠️ загрузка {t}/4: {e}")
+            print(f"    ⚠️ загрузка {t}/3: {e}")
             time.sleep(2 * t)
-
-    raise RuntimeError(f"фото не загружено: {last}")
+    raise RuntimeError(str(last))
 
 
 def post_vk(text, path):
     print("\n[-] ВК...")
     if not VK_GROUP_TOKEN or not VK_GROUP_ID:
-        print("⚠️ пропуск ВК: нет VK_GROUP_TOKEN или VK_GROUP_ID")
+        print("⚠️ пропуск ВК: нет токена/ID")
         return False
     if not path or not os.path.exists(path):
         print("🚫 Нет фото — ВК НЕ публикуем")
         return False
-
     gid = str(VK_GROUP_ID).lstrip("-")
-    print("    [1/2] Загружаю фото...")
     try:
         att = vk_upload(path, gid)
         print(f"    ✅ Фото: {att}")
     except Exception as e:
-        print(f"    🚫 Фото не загружено: {e} — ВК НЕ публикуем")
+        print(f"    🚫 Фото не загружено: {e}")
         return False
-
-    print("    [2/2] Публикую пост...")
     r = vk_req("wall.post", VK_GROUP_TOKEN, owner_id=-int(gid), message=text, from_group=1, attachments=att)
     if "error" in r:
         print("    ❌ wall.post:", r["error"])
@@ -628,29 +569,23 @@ def post_vk(text, path):
     return True
 
 
-# =====================================================
-# ПРОГОН
-# =====================================================
 def run_once():
     try:
         setup, punch, img = generate_post()
         if not setup or not punch or not img:
             print("🚫 ИТОГ: мем не сгенерирован")
             return False
-
         path = make_image(img)
         if not path:
             print("🚫 ИТОГ: картинка не получена")
             return False
-
         path = draw_meme(path, setup, punch)
         ok = post_vk(CAPTION_BASE, path)
-
         if os.path.exists(path):
             os.remove(path)
-            print("🗑️ временный файл удалён")
-
         if ok:
+            with open(".last_post", "w") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()) + " | " + setup + " / " + punch)
             print("✅ ИТОГ: мем опубликован в ВК")
             return True
         print("🚫 ИТОГ: мем НЕ опубликован")
@@ -665,7 +600,7 @@ def run_once():
 if __name__ == "__main__":
     if os.getenv("RUN_ONCE") == "1":
         print("🚀 GitHub Actions: мем-канал (VK)")
-        run_once()
+        sys.exit(0 if run_once() else 1)
     else:
         print("🚀 локальный цикл: мем-канал (VK)")
         while True:
